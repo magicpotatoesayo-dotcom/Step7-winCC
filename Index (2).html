@@ -1,0 +1,2946 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIMATIC STEP 7 V5.6 &amp; WinCC Runtime — Sécheur d'Air Silicair</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --win-bg: #d4d0c8;
+    --win-face: #ece9d8;
+    --win-light: #ffffff;
+    --win-shadow: #808080;
+    --win-dark: #404040;
+    --s7-blue1: #0a246a;
+    --s7-blue2: #3a6ea5;
+    --s7-teal: #008080;
+    --s7-green: #00a800;
+    --s7-green-glow: #00d000;
+    --s7-blue-off: #2266cc;
+    --wincc-bg: #1e2730;
+    --wincc-panel: #273340;
+    --wincc-border: #3d4f63;
+    --wincc-text: #e6eef5;
+    --wincc-muted: #98aec2;
+    --alarm-red: #e03131;
+    --warn-amber: #f08c00;
+    --ok-green: #2b9e44;
+    --cyan-air: #22b8cf;
+    --wet-air: #339af0;
+    --purge-air: #ff922b;
+  }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    font-size: 12px;
+    background: #1b222c;
+    color: #111;
+    user-select: none;
+  }
+
+  /* ===== TOP PRESENTATION / SUITE SWITCHER BAR ===== */
+  #suite-bar {
+    height: 36px;
+    background: linear-gradient(180deg, #212c38 0%, #151c24 100%);
+    border-bottom: 1px solid #0b0f14;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 8px; gap: 8px; color: #e2eaf2;
+    z-index: 100;
+  }
+  .suite-group { display: flex; align-items: center; gap: 4px; }
+  .suite-brand {
+    font-weight: 700; font-size: 12px; letter-spacing: 0.4px;
+    color: #00cccc; margin-right: 6px; display: flex; align-items: center; gap: 6px;
+    white-space: nowrap;
+  }
+  .suite-brand span.sub { color: #94a8be; font-weight: 500; font-size: 11px; }
+  .suite-tab {
+    background: #283544; color: #c9d7e6; border: 1px solid #3c4f64;
+    padding: 4px 10px; border-radius: 3px; cursor: pointer;
+    font-size: 11.5px; font-weight: 600; display: flex; align-items: center; gap: 5px;
+    transition: all .12s;
+    white-space: nowrap;
+  }
+  .suite-tab:hover { background: #334558; color: #fff; }
+  .suite-tab.active {
+    background: linear-gradient(180deg, #009999 0%, #006f73 100%);
+    border-color: #20d4d4; color: #fff;
+    box-shadow: 0 0 0 1px rgba(0,220,220,0.25);
+  }
+  .ctrl-btn {
+    background: #2a3747; color: #e6eff8; border: 1px solid #44586e;
+    padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 11px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  }
+  .ctrl-btn:hover { background: #384a5e; }
+  .ctrl-btn.active { background: #1c7ed6; border-color: #4dabf7; color: #fff; }
+  .ctrl-btn.green { background: #1e7e34; border-color: #37b24d; }
+  .ctrl-btn.red { background: #c92a2a; border-color: #ff6b6b; }
+  .pill-stage {
+    background: #101720; border: 1px solid #384b60; border-radius: 3px;
+    padding: 3px 8px; font-family: Consolas, monospace; font-size: 11px; color: #63e6be;
+    white-space: nowrap;
+  }
+  select.ctrl-select {
+    background: #1c2733; color: #e6eff8; border: 1px solid #44586e;
+    padding: 3px 6px; border-radius: 3px; font-size: 11px; cursor: pointer;
+  }
+
+  /* ===== MAIN WORKSPACE ===== */
+  #main-area {
+    width: 100%; height: calc(100% - 36px);
+    display: flex; overflow: hidden; position: relative;
+  }
+  #pane-step7, #pane-wincc {
+    height: 100%; overflow: hidden; display: flex; flex-direction: column;
+  }
+  #main-area.mode-step7 #pane-step7 { width: 100%; }
+  #main-area.mode-step7 #pane-wincc { display: none; }
+  #main-area.mode-wincc #pane-step7 { display: none; }
+  #main-area.mode-wincc #pane-wincc { width: 100%; }
+  #main-area.mode-split #pane-step7 { width: 47%; border-right: 3px solid #0e141b; }
+  #main-area.mode-split #pane-wincc { width: 53%; }
+
+  /* ===== CLASSIC WINDOWS / SIEMENS STEP 7 STYLING ===== */
+  .s7-window {
+    background: var(--win-bg); color: #000;
+    display: flex; flex-direction: column; height: 100%; width: 100%;
+    font-family: Tahoma, "Segoe UI", sans-serif;
+  }
+  .s7-titlebar {
+    height: 24px;
+    background: linear-gradient(90deg, var(--s7-blue1) 0%, var(--s7-blue2) 100%);
+    color: #fff; font-weight: 700; font-size: 11.5px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 6px; flex-shrink: 0;
+  }
+  .s7-titlebar .left { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+  .s7-win-btns { display: flex; gap: 2px; }
+  .s7-win-btn {
+    width: 16px; height: 15px; background: var(--win-bg); color: #000;
+    border: 1px solid; border-color: #fff #404040 #404040 #fff;
+    font-size: 10px; line-height: 12px; text-align: center; font-weight: 700; cursor: pointer;
+  }
+  .s7-menubar {
+    height: 22px; background: var(--win-bg);
+    border-bottom: 1px solid var(--win-shadow);
+    display: flex; align-items: center; padding: 0 4px; gap: 2px; flex-shrink: 0;
+  }
+  .s7-menu-item {
+    padding: 2px 7px; cursor: pointer; font-size: 11.5px;
+  }
+  .s7-menu-item:hover { background: var(--s7-blue1); color: #fff; }
+  .s7-toolbar {
+    background: var(--win-bg);
+    border-top: 1px solid #fff; border-bottom: 1px solid var(--win-shadow);
+    padding: 3px 5px; display: flex; align-items: center; flex-wrap: wrap; gap: 3px; flex-shrink: 0;
+  }
+  .s7-tb-btn {
+    background: var(--win-bg); color: #000;
+    border: 1px solid transparent; padding: 2px 6px; height: 24px;
+    display: inline-flex; align-items: center; gap: 4px; cursor: pointer;
+    font-size: 11px; white-space: nowrap;
+  }
+  .s7-tb-btn:hover {
+    border-color: #fff #808080 #808080 #fff;
+    background: #e2dfd8;
+  }
+  .s7-tb-btn.pressed, .s7-tb-btn.active {
+    border-color: #808080 #fff #fff #808080;
+    background: #e8e5de; font-weight: 700;
+    box-shadow: inset 1px 1px 0 #a0a0a0;
+  }
+  .s7-tb-btn.monitor-on {
+    background: #d3f9d8; border-color: #2b8a3e #fff #fff #2b8a3e; color: #0b5e1c; font-weight: 700;
+  }
+  .s7-tb-sep { width: 2px; height: 18px; border-left: 1px solid #808080; border-right: 1px solid #fff; margin: 0 3px; }
+
+  .s7-body {
+    flex: 1; display: flex; overflow: hidden; padding: 3px; gap: 3px;
+  }
+  .s7-sunken {
+    background: #fff;
+    border: 2px solid; border-color: #808080 #fff #fff #808080;
+    box-shadow: inset 1px 1px 0 #404040;
+  }
+  .s7-tree-pane {
+    width: 225px; min-width: 170px; flex-shrink: 0;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .s7-pane-hdr {
+    background: var(--win-bg); border-bottom: 1px solid #808080;
+    padding: 3px 6px; font-weight: 700; font-size: 11px; color: #222;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .s7-tree {
+    flex: 1; overflow-y: auto; padding: 4px 2px; font-size: 11.5px;
+  }
+  .tree-node {
+    display: flex; align-items: center; gap: 5px;
+    padding: 3px 6px; cursor: pointer; white-space: nowrap;
+    border-radius: 1px;
+  }
+  .tree-node:hover { background: #e8f0fa; }
+  .tree-node.selected { background: var(--s7-blue1); color: #fff; }
+  .tree-i1 { padding-left: 16px; }
+  .tree-i2 { padding-left: 30px; }
+  .tree-i3 { padding-left: 44px; }
+  .tree-i4 { padding-left: 58px; }
+  .blk-ico {
+    display: inline-block; width: 14px; height: 13px; text-align: center;
+    font-size: 8.5px; font-weight: 700; line-height: 13px; border: 1px solid #333;
+    border-radius: 1px; flex-shrink: 0;
+  }
+  .ico-ob { background: #74c0fc; color: #002b5c; }
+  .ico-fc { background: #8ce99a; color: #0b4f18; }
+  .ico-db { background: #ffe066; color: #5c3d00; }
+  .ico-vat { background: #d0bfff; color: #3b1775; }
+  .ico-sym { background: #ffd8a8; color: #663000; }
+  .ico-hw { background: #dee2e6; color: #222; }
+  .ico-grf { background: #99e9f2; color: #064e59; }
+  .ico-hmi { background: #20c997; color: #043b2c; }
+
+  .s7-editor-pane {
+    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+  }
+  .s7-editor-tabs {
+    background: var(--win-bg); border-bottom: 1px solid #808080;
+    padding: 3px 6px; display: flex; align-items: center; justify-content: space-between;
+    gap: 6px; flex-wrap: wrap;
+  }
+  .s7-subtab {
+    background: #dcd8ce; border: 1px solid #808080; padding: 2px 8px;
+    font-size: 11px; cursor: pointer; font-weight: 600;
+  }
+  .s7-subtab.active { background: #fff; border-bottom-color: #fff; color: #0a246a; }
+  .s7-editor-scroll {
+    flex: 1; overflow: auto; background: #fff; padding: 8px;
+  }
+
+  /* ===== LADDER DIAGRAM STYLING ===== */
+  .lad-net {
+    border: 1px solid #b8b8b8; margin-bottom: 10px; background: #fcfcfc;
+  }
+  .lad-net-hdr {
+    background: #e9ecef; border-bottom: 1px solid #ced4da;
+    padding: 4px 8px; display: flex; justify-content: space-between; align-items: center;
+    font-size: 11.5px;
+  }
+  .lad-net-title { font-weight: 700; color: #0a246a; }
+  .lad-net-comment { color: #2b7a0b; font-style: italic; font-size: 11px; }
+  .lad-canvas-wrap {
+    padding: 8px 10px; overflow-x: auto; background: #fff;
+  }
+  .lad-svg { display: block; min-width: 540px; }
+  .lad-rail { stroke: #333; stroke-width: 3; }
+  .lad-rail.live { stroke: var(--s7-green); stroke-width: 3.5; }
+  .lad-wire { stroke: #444; stroke-width: 2; fill: none; }
+  .lad-wire.live-on { stroke: var(--s7-green); stroke-width: 3; }
+  .lad-wire.live-off { stroke: var(--s7-blue-off); stroke-width: 1.8; stroke-dasharray: 5 3; }
+  .lad-sym { cursor: pointer; }
+  .lad-sym:hover rect.hit { fill: rgba(255, 230, 102, 0.25); }
+  .lad-addr { font-family: Consolas, monospace; font-size: 10.5px; font-weight: 700; fill: #0a246a; text-anchor: middle; }
+  .lad-tag { font-family: Tahoma, sans-serif; font-size: 9.5px; fill: #333; text-anchor: middle; }
+  .lad-val { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; text-anchor: middle; }
+
+  /* STL / SCL Code View */
+  .code-view {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px; line-height: 1.55; white-space: pre;
+    background: #fff; padding: 10px; color: #111;
+  }
+  .kw { color: #0000cc; font-weight: 700; }
+  .cm { color: #008000; }
+  .ad { color: #800080; font-weight: 700; }
+  .st-line { display: flex; justify-content: space-between; padding: 1px 6px; border-bottom: 1px dotted #eee; }
+  .st-line.active-line { background: #ebfbee; }
+  .rlo-badge {
+    font-size: 10.5px; padding: 0 5px; border-radius: 2px; font-weight: 700;
+  }
+  .rlo-1 { background: #d3f9d8; color: #0b5e1c; border: 1px solid #69db7c; }
+  .rlo-0 { background: #e7f5ff; color: #1864ab; border: 1px solid #74c0fc; }
+
+  /* Classic Siemens Tables (Symbol / DB / VAT) */
+  table.s7-table {
+    width: 100%; border-collapse: collapse; font-size: 11.5px;
+    font-family: Tahoma, sans-serif;
+  }
+  table.s7-table th {
+    background: var(--win-bg); border: 1px solid #808080;
+    padding: 4px 6px; text-align: left; font-weight: 700; position: sticky; top: 0; z-index: 2;
+  }
+  table.s7-table td {
+    border: 1px solid #d0d0d0; padding: 3px 6px; vertical-align: middle;
+  }
+  table.s7-table tr:nth-child(even) { background: #f8f9fa; }
+  table.s7-table tr:hover { background: #e7f5ff; }
+  .mono { font-family: Consolas, monospace; }
+  .val-true { background: #d3f9d8 !important; color: #0b5e1c; font-weight: 700; }
+  .val-false { color: #495057; }
+  .s7-statusbar {
+    height: 22px; background: var(--win-bg);
+    border-top: 1px solid #808080; display: flex; align-items: center;
+    padding: 0 4px; gap: 4px; font-size: 11px; flex-shrink: 0;
+  }
+  .s7-sb-cell {
+    border: 1px solid; border-color: #808080 #fff #fff #808080;
+    padding: 1px 7px; height: 18px; display: flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .led-dot {
+    width: 9px; height: 9px; border-radius: 50%; display: inline-block;
+    border: 1px solid rgba(0,0,0,0.4);
+  }
+  .led-green { background: #00d62b; box-shadow: 0 0 5px #00d62b; }
+  .led-red { background: #ff2b2b; box-shadow: 0 0 5px #ff2b2b; }
+  .led-amber { background: #ffb700; box-shadow: 0 0 5px #ffb700; }
+  .led-off { background: #555; }
+
+  /* HW CONFIG RACK */
+  .hw-rack {
+    background: #dfe4ea; border: 2px solid #57606f; padding: 12px;
+    margin-bottom: 12px; border-radius: 2px;
+  }
+  .hw-rail {
+    display: flex; gap: 4px; background: #2f3542; padding: 8px;
+    border-radius: 2px; overflow-x: auto;
+  }
+  .hw-slot {
+    width: 96px; min-width: 88px; height: 155px;
+    background: linear-gradient(180deg, #4b5563 0%, #374151 100%);
+    border: 2px solid #6b7280; color: #e5e7eb; padding: 6px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    cursor: pointer; position: relative; font-size: 10px;
+  }
+  .hw-slot.selected { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,0.4); }
+  .hw-slot.empty { background: #1f2937; border-style: dashed; color: #6b7280; }
+  .hw-slot-title { font-weight: 700; color: #38bdf8; font-size: 10.5px; }
+  .hw-leds { display: flex; flex-direction: column; gap: 2px; font-size: 8.5px; font-family: Consolas, monospace; }
+
+  /* GRAFCET DIAGRAM */
+  .grafcet-wrap {
+    display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start;
+  }
+  .grafcet-col { flex: 1; min-width: 310px; }
+  .grf-step {
+    border: 2px solid #343a40; background: #fff; padding: 6px 10px;
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+    transition: all .15s;
+  }
+  .grf-step:hover { background: #f1f5f9; }
+  .grf-step.active {
+    background: #d3f9d8; border-color: #009900;
+    box-shadow: 0 0 0 2px rgba(0,180,0,0.25);
+  }
+  .grf-num {
+    width: 36px; height: 36px; border: 2px solid #212529;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-family: Consolas, monospace; font-size: 13px;
+    background: #f8f9fa; flex-shrink: 0; position: relative;
+  }
+  .grf-step.init .grf-num { outline: 2px solid #212529; outline-offset: -5px; }
+  .grf-step.active .grf-num { background: #00a800; color: #fff; border-color: #005c00; }
+  .grf-trans {
+    display: flex; align-items: center; padding-left: 26px; height: 26px;
+    font-family: Consolas, monospace; font-size: 11px; color: #495057;
+  }
+  .grf-tline {
+    width: 2px; height: 26px; background: #343a40; position: relative; margin-right: 14px;
+  }
+  .grf-tline::after {
+    content: ""; position: absolute; top: 12px; left: -9px;
+    width: 20px; height: 3px; background: #343a40;
+  }
+  .grf-trans.true .grf-tline, .grf-trans.true .grf-tline::after { background: #00a800; }
+  .grf-trans.true { color: #0b5e1c; font-weight: 700; }
+
+  /* ===== FLOATING S7-PLCSIM ===== */
+  #plcsim-win {
+    position: fixed; right: 16px; top: 46px; width: 325px;
+    background: var(--win-bg); border: 2px solid;
+    border-color: #fff #404040 #404040 #fff;
+    box-shadow: 4px 6px 18px rgba(0,0,0,0.45);
+    z-index: 500; display: none; font-family: Tahoma, sans-serif;
+  }
+  #plcsim-win.open { display: block; }
+  .plcsim-hdr {
+    background: linear-gradient(90deg, #004d4d 0%, #008080 100%);
+    color: #fff; padding: 4px 7px; font-weight: 700; font-size: 11.5px;
+    display: flex; justify-content: space-between; align-items: center; cursor: move;
+  }
+  .plcsim-body { padding: 7px; display: flex; flex-direction: column; gap: 7px; }
+  .plcsim-box {
+    border: 1px solid #808080; background: #e6e3db; padding: 5px 7px;
+  }
+  .plcsim-box-title { font-size: 10.5px; font-weight: 700; color: #004d4d; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .plcsim-leds {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; font-size: 10.5px; font-family: Consolas, monospace;
+  }
+  .plcsim-bit-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 3px;
+  }
+  .plcsim-bit {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 9.5px; font-family: Consolas, monospace; cursor: pointer;
+    padding: 2px 3px; border-radius: 2px;
+  }
+  .plcsim-bit:hover { background: #d0cdc4; }
+  .plcsim-cb {
+    width: 15px; height: 15px; border: 1px solid #404040; background: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 11px;
+  }
+  .plcsim-cb.on { background: #00b000; color: #fff; border-color: #005c00; }
+  .plcsim-cb.out-on { background: #2b8a3e; color: #fff; }
+
+  /* ===== WINCC RUNTIME SCADA UI ===== */
+  .wincc-shell {
+    background: var(--wincc-bg); color: var(--wincc-text);
+    display: flex; flex-direction: column; height: 100%; width: 100%;
+    font-family: "Segoe UI", Tahoma, sans-serif;
+  }
+  .wincc-top {
+    background: linear-gradient(180deg, #2b3847 0%, #1d2631 100%);
+    border-bottom: 2px solid #0d131a;
+    padding: 5px 10px; display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-shrink: 0;
+  }
+  .wincc-logo {
+    display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; color: #fff;
+    white-space: nowrap;
+  }
+  .siemens-badge {
+    background: #009999; color: #fff; padding: 2px 6px; font-size: 10px;
+    letter-spacing: 0.8px; font-weight: 800; border-radius: 2px;
+  }
+  .wincc-alarm-ticker {
+    flex: 1; background: #141b22; border: 1px solid #3d4f63; border-radius: 2px;
+    padding: 3px 8px; font-size: 11px; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; min-width: 140px; overflow: hidden;
+  }
+  .wincc-alarm-ticker.has-alarm {
+    background: #5c1212; border-color: #ff6b6b; color: #fff; animation: pulseAlm 1.2s infinite;
+  }
+  @keyframes pulseAlm { 0%,100% { background: #7a1414; } 50% { background: #c92a2a; } }
+  .wincc-kpis { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .wincc-kpi {
+    background: #131a21; border: 1px solid #354759; padding: 2px 7px; border-radius: 2px;
+    text-align: right; font-family: Consolas, monospace;
+  }
+  .wincc-kpi .lbl { font-size: 9px; color: #8da2b5; display: block; text-transform: uppercase; }
+  .wincc-kpi .val { font-size: 12px; font-weight: 700; color: #63e6be; }
+
+  .wincc-content {
+    flex: 1; overflow: auto; padding: 8px; position: relative;
+  }
+  .wincc-screen { display: none; height: 100%; flex-direction: column; gap: 8px; }
+  .wincc-screen.active { display: flex; }
+
+  /* WinCC Bottom Function Keys Bar */
+  .wincc-fnbar {
+    height: 38px; background: linear-gradient(180deg, #2b3847 0%, #1a222b 100%);
+    border-top: 2px solid #3d4f63; display: flex; align-items: center;
+    padding: 3px 6px; gap: 4px; flex-shrink: 0; overflow-x: auto;
+  }
+  .wincc-fn {
+    flex: 1; min-width: 96px; height: 30px;
+    background: linear-gradient(180deg, #3c4d61 0%, #273442 100%);
+    border: 1px solid #566b82; border-radius: 2px; color: #e2ecf5;
+    font-size: 11px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .wincc-fn:hover { background: linear-gradient(180deg, #4b617a 0%, #314254 100%); }
+  .wincc-fn.active {
+    background: linear-gradient(180deg, #009999 0%, #006b6b 100%);
+    border-color: #38d9a9; color: #fff;
+  }
+  .wincc-fn kbd {
+    background: rgba(0,0,0,0.35); padding: 1px 4px; border-radius: 2px;
+    font-size: 9.5px; font-family: Consolas, monospace; color: #a5d8ff;
+  }
+
+  /* WinCC P&ID Area */
+  .pid-container {
+    flex: 1; min-height: 360px; background: #141c24;
+    border: 1px solid #344658; border-radius: 3px; position: relative;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  #pid-svg { width: 100%; height: 100%; max-height: 100%; }
+  .pid-click { cursor: pointer; }
+  .pid-click:hover { filter: brightness(1.18); }
+  .flow-anim { stroke-dasharray: 8 6; animation: flowMove 0.7s linear infinite; }
+  .flow-anim-rev { stroke-dasharray: 8 6; animation: flowMoveRev 0.7s linear infinite; }
+  .flow-slow { stroke-dasharray: 6 6; animation: flowMove 1.4s linear infinite; }
+  @keyframes flowMove { to { stroke-dashoffset: -28; } }
+  @keyframes flowMoveRev { to { stroke-dashoffset: 28; } }
+  .spin-fan { transform-box: fill-box; transform-origin: center; animation: spinFan 1.2s linear infinite; }
+  @keyframes spinFan { to { transform: rotate(360deg); } }
+
+  /* WinCC Operator Strip */
+  .op-strip {
+    background: #1b242e; border: 1px solid #354759; border-radius: 3px;
+    padding: 6px 10px; display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+  }
+  .op-btn {
+    padding: 5px 11px; border-radius: 3px; border: 1px solid #4c6278;
+    background: #2b3a4a; color: #fff; font-weight: 700; font-size: 11px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .op-btn:hover { filter: brightness(1.15); }
+  .op-btn.start { background: #2b8a3e; border-color: #51cf66; }
+  .op-btn.stop { background: #495057; border-color: #868e96; }
+  .op-btn.estop { background: #c92a2a; border-color: #ff8787; }
+  .op-btn.estop.tripped { animation: pulseAlm 0.7s infinite; }
+  .op-btn.ack { background: #d9480f; border-color: #ffa94d; }
+  .op-btn.mode-on { background: #1971c2; border-color: #74c0fc; }
+
+  /* WinCC Cards / Panels */
+  .w-card {
+    background: var(--wincc-panel); border: 1px solid var(--wincc-border);
+    border-radius: 3px; padding: 10px;
+  }
+  .w-card h3 {
+    font-size: 12.5px; color: #74c0fc; margin-bottom: 8px;
+    border-bottom: 1px solid #384b5f; padding-bottom: 4px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .w-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 10px; }
+  .w-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+  table.w-table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.w-table th {
+    background: #1a232d; color: #a5d8ff; text-align: left;
+    padding: 5px 7px; border: 1px solid #384b5f;
+  }
+  table.w-table td { padding: 4px 7px; border: 1px solid #324354; }
+  tr.alm-came { background: rgba(224, 49, 49, 0.25); color: #ffc9c9; font-weight: 600; }
+  tr.alm-warn { background: rgba(240, 140, 0, 0.2); color: #ffe8cc; }
+  tr.alm-ack { background: rgba(43, 158, 68, 0.14); color: #b2f2bb; }
+  tr.iso-active { background: rgba(34, 184, 207, 0.22); font-weight: 700; color: #99e9f2; }
+
+  /* WinCC Faceplate Popup */
+  #faceplate {
+    position: absolute; top: 14px; right: 14px; width: 270px;
+    background: #232f3c; border: 2px solid #4dabf7; border-radius: 3px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6); z-index: 60; display: none;
+  }
+  #faceplate.open { display: block; }
+  .fp-hdr {
+    background: #1864ab; color: #fff; padding: 5px 8px; font-weight: 700;
+    display: flex; justify-content: space-between; align-items: center; font-size: 12px;
+  }
+  .fp-body { padding: 8px; font-size: 11.5px; display: flex; flex-direction: column; gap: 6px; }
+  .fp-row { display: flex; justify-content: space-between; border-bottom: 1px solid #324354; padding-bottom: 3px; }
+  .fp-close { background: #c92a2a; color: #fff; border: none; width: 18px; height: 18px; cursor: pointer; font-weight: 700; border-radius: 2px; }
+
+  /* Hover Tooltip */
+  #pid-tooltip {
+    position: fixed; pointer-events: none; z-index: 600; display: none;
+    background: rgba(15, 22, 30, 0.96); border: 1px solid #4dabf7;
+    color: #e9f2fa; padding: 6px 9px; border-radius: 3px; font-size: 11px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.5); max-width: 240px;
+  }
+
+  /* Fault Cards */
+  .fault-card {
+    background: #1e2935; border: 1px solid #3d5064; border-radius: 3px;
+    padding: 8px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+  }
+  .fault-card.active { border-color: #ff6b6b; background: #3b181b; }
+  .fault-title { font-weight: 700; color: #ffd43b; font-size: 12px; }
+  .fault-desc { font-size: 11px; color: #b7c8d9; line-height: 1.4; }
+
+  /* Sliders */
+  .slider-row { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+  .slider-row label { display: flex; justify-content: space-between; font-size: 11.5px; color: #cfe0f0; }
+  .slider-row input[type=range] { width: 100%; accent-color: #22b8cf; cursor: pointer; }
+  .chip {
+    display: inline-block; padding: 2px 7px; border-radius: 10px; font-size: 10.5px; font-weight: 700;
+  }
+  .chip-ok { background: #2b8a3e; color: #fff; }
+  .chip-warn { background: #e67700; color: #fff; }
+  .chip-err { background: #c92a2a; color: #fff; }
+
+  @media (max-width: 900px) {
+    #main-area.mode-split { flex-direction: column; }
+    #main-area.mode-split #pane-step7, #main-area.mode-split #pane-wincc { width: 100%; height: 50%; border-right: none; border-bottom: 2px solid #0e141b; }
+    .s7-tree-pane { width: 155px; min-width: 140px; }
+    .suite-brand span.sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== TOP PRESENTATION / SUITE BAR ===== -->
+<div id="suite-bar">
+  <div class="suite-group">
+    <div class="suite-brand">
+      <span class="siemens-badge">SIMATIC</span>
+      <span>STEP 7 &amp; WinCC</span>
+      <span class="sub">— Sécheur Silicair</span>
+    </div>
+    <button class="suite-tab" id="tab-step7" onclick="setSuiteMode('step7')">🧩 STEP 7 V5.6</button>
+    <button class="suite-tab" id="tab-wincc" onclick="setSuiteMode('wincc')">🖥️ WinCC Runtime</button>
+    <button class="suite-tab active" id="tab-split" onclick="setSuiteMode('split')">◫ Vue Double (Présentation)</button>
+  </div>
+
+  <div class="suite-group">
+    <button class="ctrl-btn green" id="btn-play" onclick="togglePause()">⏸ Pause</button>
+    <button class="ctrl-btn" onclick="stepStage(-1)" title="Étape précédente (←)">◀</button>
+    <span class="pill-stage" id="top-stage-pill">E1 • Tour A Sèche • 5s</span>
+    <button class="ctrl-btn" onclick="stepStage(1)" title="Étape suivante (→)">▶</button>
+    <select class="ctrl-select" id="speed-sel" onchange="setSpeed(this.value)" title="Vitesse de simulation">
+      <option value="1">×1 (Réel)</option>
+      <option value="5">×5</option>
+      <option value="15" selected>×15 (Démo)</option>
+      <option value="30">×30 (Rapide)</option>
+      <option value="60">×60</option>
+    </select>
+  </div>
+
+  <div class="suite-group">
+    <button class="ctrl-btn" id="btn-plcsim" onclick="togglePlcsim()">🎛️ S7-PLCSIM</button>
+    <button class="ctrl-btn" onclick="toggleFullscreen()" title="Plein écran (F)">⛶ Plein Écran</button>
+  </div>
+</div>
+
+<!-- ===== MAIN WORKSPACE ===== -->
+<div id="main-area" class="mode-split">
+
+  <!-- ==================== LEFT PANE: SIMATIC STEP 7 V5.6 ==================== -->
+  <div id="pane-step7">
+    <div class="s7-window">
+      <div class="s7-titlebar">
+        <div class="left">
+          <span>🟦</span>
+          <span id="s7-win-title">SIMATIC Manager — [am -- C:\Program Files\Siemens\Step7\s7proj\am \ SIMATIC 400(1) \ CPU 416-2 DP]</span>
+        </div>
+        <div class="s7-win-btns">
+          <div class="s7-win-btn" onclick="setSuiteMode('wincc')" title="Réduire">_</div>
+          <div class="s7-win-btn" onclick="setSuiteMode('step7')" title="Agrandir">□</div>
+        </div>
+      </div>
+
+      <div class="s7-menubar">
+        <div class="s7-menu-item" onclick="showS7Toast('Projet am (Sécheur Silicair) sauvegardé — 0 erreurs.')">Fichier</div>
+        <div class="s7-menu-item" onclick="selectS7Node('symbols')">Édition</div>
+        <div class="s7-menu-item" onclick="selectS7Node('grafcet')">Insertion</div>
+        <div class="s7-menu-item" onclick="downloadToPlc()">Système cible</div>
+        <div class="s7-menu-item" onclick="toggleMonitor()">Affichage</div>
+        <div class="s7-menu-item" onclick="togglePlcsim()">Outils</div>
+        <div class="s7-menu-item" onclick="setSuiteMode('split')">Fenêtre</div>
+        <div class="s7-menu-item" onclick="showS7Toast('SIMATIC STEP 7 V5.6 — Projet am (SIMATIC 400 / CPU 416-2 DP)')">Aide</div>
+      </div>
+
+      <div class="s7-toolbar">
+        <button class="s7-tb-btn" onclick="compileProject()" title="Compiler le programme">✔️ Compiler</button>
+        <button class="s7-tb-btn" onclick="downloadToPlc()" title="Charger dans S7-PLCSIM1">⬇️ Charger CPU</button>
+        <div class="s7-tb-sep"></div>
+        <button class="s7-tb-btn monitor-on" id="btn-monitor" onclick="toggleMonitor()" title="Activer/Désactiver la visualisation en ligne">👓 Visualiser (ON)</button>
+        <div class="s7-tb-sep"></div>
+        <button class="s7-tb-btn active" id="lang-lad" onclick="setLang('LAD')">CONT (LAD)</button>
+        <button class="s7-tb-btn" id="lang-stl" onclick="setLang('STL')">LIST (STL)</button>
+        <button class="s7-tb-btn" id="lang-scl" onclick="setLang('SCL')">SCL</button>
+        <div class="s7-tb-sep"></div>
+        <button class="s7-tb-btn" onclick="selectS7Node('grafcet')">🔀 GRAFCET</button>
+        <button class="s7-tb-btn" onclick="selectS7Node('vat')">📊 VAT_1</button>
+        <button class="s7-tb-btn" onclick="selectS7Node('netpro')">🔗 NetPro</button>
+        <button class="s7-tb-btn" onclick="togglePlcsim()">🎛️ PLCSIM1</button>
+      </div>
+
+      <div class="s7-body">
+        <!-- Project Tree -->
+        <div class="s7-tree-pane s7-sunken">
+          <div class="s7-pane-hdr"><span>am — Arborescence</span><span class="mono" style="color:#008080">MPI:2</span></div>
+          <div class="s7-tree" id="s7-tree">
+            <div class="tree-node" onclick="selectS7Node('hw')"><span>📁</span><b>am</b></div>
+            <div class="tree-node tree-i1" onclick="selectS7Node('hw')"><span>🖥️</span>SIMATIC 400(1)</div>
+            <div class="tree-node tree-i2" data-node="hw" onclick="selectS7Node('hw')"><span class="blk-ico ico-hw">HW</span>Matériel (Tableau 4.1)</div>
+            <div class="tree-node tree-i2" onclick="selectS7Node('OB1')"><span>🔲</span>CPU 416-2 DP</div>
+            <div class="tree-node tree-i3" onclick="selectS7Node('OB1')"><span>📂</span>Programme S7(1)</div>
+            <div class="tree-node tree-i4" data-node="symbols" onclick="selectS7Node('symbols')"><span class="blk-ico ico-sym">MN</span>Mnémoniques</div>
+            <div class="tree-node tree-i4" data-node="OB1" onclick="selectS7Node('OB1')"><span class="blk-ico ico-ob">OB</span>OB1</div>
+            <div class="tree-node tree-i4 selected" data-node="FC1" onclick="selectS7Node('FC1')"><span class="blk-ico ico-fc">FC</span>FC1 — Séquenceur</div>
+            <div class="tree-node tree-i4" data-node="FC2" onclick="selectS7Node('FC2')"><span class="blk-ico ico-fc">FC</span>FC2 — Sorties XV</div>
+            <div class="tree-node tree-i4" data-node="vat" onclick="selectS7Node('vat')"><span class="blk-ico ico-vat">VT</span>VAT_1</div>
+            <div class="tree-node tree-i4" data-node="grafcet" onclick="selectS7Node('grafcet')"><span class="blk-ico ico-grf">SF</span>GRAFCET 6 Étapes</div>
+            <div class="tree-node tree-i1" data-node="netpro" onclick="selectS7Node('netpro')"><span class="blk-ico ico-hw">NP</span>NetPro (MPI:2 ↔ 3)</div>
+            <div class="tree-node tree-i1" onclick="setSuiteMode('wincc')"><span class="blk-ico ico-hmi">CC</span>SIMATIC HMI-Station(1)</div>
+          </div>
+        </div>
+
+        <!-- Editor Area -->
+        <div class="s7-editor-pane s7-sunken">
+          <div class="s7-editor-tabs">
+            <div id="s7-editor-header" style="font-weight:700; color:#0a246a;">FC1 — Séquenceur Automatique 6 Étapes (Silicair)</div>
+            <div id="s7-toast" style="color:#0b5e1c; font-weight:700; font-size:11px;"></div>
+          </div>
+          <div class="s7-editor-scroll" id="s7-editor-content"></div>
+        </div>
+      </div>
+
+      <div class="s7-statusbar">
+        <div class="s7-sb-cell"><span class="led-dot led-green" id="sb-cpu-led"></span><span id="sb-cpu-mode">RUN-P</span></div>
+        <div class="s7-sb-cell" id="sb-online">En ligne (S7-PLCSIM)</div>
+        <div class="s7-sb-cell mono" id="sb-scan">OB1: 4 ms</div>
+        <div class="s7-sb-cell" id="sb-mon">Visualisation: ON</div>
+        <div class="s7-sb-cell" style="margin-left:auto" id="sb-err">0 Erreurs | 0 Avert.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== RIGHT PANE: WINCC RUNTIME SCADA ==================== -->
+  <div id="pane-wincc">
+    <div class="wincc-shell">
+      <!-- WinCC Top Bar -->
+      <div class="wincc-top">
+        <div class="wincc-logo">
+          <span class="siemens-badge">WinCC RT</span>
+          <span>SÉCHEUR SILICAIR</span>
+        </div>
+        <div class="wincc-alarm-ticker" id="wincc-ticker" onclick="setWinccScreen('alarms')">
+          <span id="ticker-msg">✔ Système nominal — Aucune alarme active</span>
+          <span class="mono" id="ticker-count" style="font-size:10px; opacity:0.85;">ALM: 0</span>
+        </div>
+        <div class="wincc-kpis">
+          <div class="wincc-kpi">
+            <span class="lbl">AT-01 Rosée</span>
+            <span class="val" id="kpi-dp">-42.0 °C</span>
+          </div>
+          <div class="wincc-kpi">
+            <span class="lbl">ISO 8573-1</span>
+            <span class="val" id="kpi-iso">Cl. 2</span>
+          </div>
+          <div class="wincc-kpi">
+            <span class="lbl">PLC S7-300</span>
+            <span class="val" id="kpi-plc" style="color:#51cf66">● RUN</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- WinCC Screen Content -->
+      <div class="wincc-content">
+
+        <!-- F1: PROCESS OVERVIEW P&ID -->
+        <div class="wincc-screen active" id="wscr-pid">
+          <div class="pid-container">
+            <!-- Faceplate Popup -->
+            <div id="faceplate">
+              <div class="fp-hdr">
+                <span id="fp-title">XV01A</span>
+                <button class="fp-close" onclick="closeFaceplate()">×</button>
+              </div>
+              <div class="fp-body" id="fp-body"></div>
+            </div>
+
+            <!-- INDUSTRIAL P&ID SVG -->
+            <svg id="pid-svg" viewBox="0 0 980 510" preserveAspectRatio="xMidYMid meet">
+              <defs>
+                <linearGradient id="metalV" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#3b4958"/>
+                  <stop offset="30%" stop-color="#6c7f94"/>
+                  <stop offset="65%" stop-color="#4e6073"/>
+                  <stop offset="100%" stop-color="#2c3742"/>
+                </linearGradient>
+                <linearGradient id="atlasBlue" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#0088b8"/>
+                  <stop offset="100%" stop-color="#00577a"/>
+                </linearGradient>
+                <linearGradient id="glassTower" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#263442"/>
+                  <stop offset="20%" stop-color="#35485b"/>
+                  <stop offset="80%" stop-color="#2c3d4d"/>
+                  <stop offset="100%" stop-color="#1c2732"/>
+                </linearGradient>
+              </defs>
+
+              <!-- Background subtle plant frame -->
+              <rect x="8" y="8" width="964" height="494" rx="6" fill="#16202a" stroke="#2d3e50" stroke-width="1.5"/>
+              <text x="24" y="30" fill="#74c0fc" font-size="13" font-weight="700">SYNOPTIQUE PROCÉDÉ — COMPRESSEUR ATLAS COPCO GA + SÉCHEUR PAR ADSORPTION SILICAIR</text>
+              <text x="956" y="30" fill="#8da2b5" font-size="11" text-anchor="end" id="pid-cycle-info">Étape 1 | Tour A: Séchage | Tour B: Attente</text>
+
+              <!-- SKID BASE -->
+              <rect x="275" y="458" width="530" height="16" rx="2" fill="#d9a404" stroke="#805f00" stroke-width="1.5"/>
+              <text x="540" y="470" fill="#1a1a1a" font-size="9.5" font-weight="800" text-anchor="middle">SKID SILICAIR • ISO 8573-1:2010 [–:2:–] • 7.2 BAR(G) • Tdp ≤ -40 °C</text>
+
+              <!-- ===== ATLAS COPCO GA COMPRESSOR ===== -->
+              <g class="pid-click" onclick="openFaceplate('COMP')" onmouseenter="showTip(event,'COMP')" onmouseleave="hideTip()">
+                <rect x="28" y="210" width="155" height="248" rx="4" fill="url(#atlasBlue)" stroke="#38bdf8" stroke-width="1.5"/>
+                <rect x="36" y="218" width="139" height="32" rx="2" fill="#1b2630" stroke="#486075"/>
+                <text x="105" y="233" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">ATLAS COPCO</text>
+                <text x="105" y="245" fill="#74c0fc" font-size="9.5" text-anchor="middle">GA 37 VSD+ (Air Comprimé)</text>
+                <!-- Cooling fan top -->
+                <g transform="translate(105,202)">
+                  <rect x="-32" y="-8" width="64" height="10" rx="2" fill="#2b3847" stroke="#566b82"/>
+                  <g id="comp-fan" class="spin-fan">
+                    <line x1="-20" y1="-3" x2="20" y2="-3" stroke="#74c0fc" stroke-width="3"/>
+                  </g>
+                </g>
+                <!-- Elektronikon Display -->
+                <rect x="44" y="262" width="123" height="62" rx="3" fill="#0d1b2a" stroke="#4dabf7" stroke-width="1.2"/>
+                <text x="52" y="276" fill="#63e6be" font-size="9" font-weight="700">ELEKTRONIKON®</text>
+                <text x="52" y="294" fill="#fff" font-size="15" font-weight="800" font-family="Consolas,monospace" id="svg-comp-p">7.4 bar</text>
+                <text x="52" y="312" fill="#51cf66" font-size="10" font-weight="700" id="svg-comp-st">● EN CHARGE (LOAD)</text>
+                <!-- Louvres -->
+                <g stroke="#003a52" stroke-width="2.5">
+                  <line x1="46" y1="342" x2="164" y2="342"/><line x1="46" y1="352" x2="164" y2="352"/>
+                  <line x1="46" y1="362" x2="164" y2="362"/><line x1="46" y1="372" x2="164" y2="372"/>
+                  <line x1="46" y1="382" x2="164" y2="382"/><line x1="46" y1="392" x2="164" y2="392"/>
+                </g>
+                <!-- E-Stop button on cabinet -->
+                <circle cx="152" cy="426" r="10" fill="#ffd43b" stroke="#000"/>
+                <circle cx="152" cy="426" r="6" fill="#e03131"/>
+                <text x="50" y="430" fill="#e6f7ff" font-size="10" font-family="Consolas" id="svg-comp-t">T_sortie: 35.0°C</text>
+              </g>
+
+              <!-- ===== PIPING NETWORK (STATIC BASE + ANIMATED FLOW OVERLAY) ===== -->
+              <!-- Wet Inlet Header: Compressor -> Inlet Manifold -> XV01A / XV01B -->
+              <g stroke="#2a4054" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M 183 375 L 330 375 L 330 350"/> <!-- to XV01A -->
+                <path d="M 330 375 L 550 375 L 550 350"/> <!-- to XV01B -->
+                <!-- From XV01A/B to Towers bottom -->
+                <path d="M 330 315 L 330 295 L 370 295 L 370 335"/>
+                <path d="M 550 315 L 550 295 L 590 295 L 590 335"/>
+                <!-- Dry Outlet Header: Tower Tops -> XV03A/B -> Outlet Header -> AT-01 -->
+                <path d="M 415 110 L 415 76 L 860 76"/>
+                <path d="M 635 110 L 635 76"/>
+                <!-- Regeneration Purge Bypass with RO-01 between towers top -->
+                <path d="M 415 115 L 635 115"/>
+                <!-- Exhaust Piping from Tower Bottoms -> XV04A/B -> Silencers -->
+                <path d="M 445 345 L 445 395 L 465 395 L 465 426"/>
+                <path d="M 665 345 L 665 395 L 685 395 L 685 426"/>
+              </g>
+
+              <!-- ANIMATED FLOW PATHS (Toggled dynamically by JS) -->
+              <g fill="none" stroke-width="4.5" stroke-linecap="round">
+                <path id="flow-comp-in" d="M 183 375 L 330 375" stroke="#339af0" class="flow-anim"/>
+                <path id="flow-in-a" d="M 330 375 L 330 295 L 370 295 L 370 335" stroke="#339af0" class="flow-anim"/>
+                <path id="flow-in-b" d="M 330 375 L 550 375 L 550 295 L 590 295 L 590 335" stroke="#339af0" class="flow-anim" opacity="0"/>
+                <path id="flow-out-a" d="M 415 110 L 415 76 L 860 76" stroke="#22b8cf" class="flow-anim"/>
+                <path id="flow-out-b" d="M 635 110 L 635 76 L 860 76" stroke="#22b8cf" class="flow-anim" opacity="0"/>
+                <path id="flow-purge-ab" d="M 415 115 L 635 115" stroke="#ff922b" class="flow-anim" opacity="0"/>
+                <path id="flow-purge-ba" d="M 635 115 L 415 115" stroke="#ff922b" class="flow-anim" opacity="0"/>
+                <path id="flow-exh-a" d="M 445 345 L 445 395 L 465 395 L 465 426" stroke="#ff922b" class="flow-anim" opacity="0"/>
+                <path id="flow-exh-b" d="M 665 345 L 665 395 L 685 395 L 685 426" stroke="#ff922b" class="flow-anim" opacity="0"/>
+              </g>
+
+              <!-- ===== TOWER A ===== -->
+              <g class="pid-click" onclick="openFaceplate('TOWER_A')" onmouseenter="showTip(event,'TOWER_A')" onmouseleave="hideTip()">
+                <!-- Support legs -->
+                <rect x="372" y="340" width="10" height="118" fill="#495057"/>
+                <rect x="448" y="340" width="10" height="118" fill="#495057"/>
+                <!-- Vessel shell -->
+                <rect x="365" y="130" width="100" height="215" rx="36" fill="url(#glassTower)" stroke="#8da2b5" stroke-width="2.5"/>
+                <!-- Flanges -->
+                <rect x="358" y="156" width="114" height="7" rx="2" fill="#6c7f94" stroke="#212529"/>
+                <rect x="358" y="314" width="114" height="7" rx="2" fill="#6c7f94" stroke="#212529"/>
+                <!-- Silica Gel Bed Cutaway (10 visual strata) -->
+                <g id="bed-a">
+                  <rect x="378" y="168" width="74" height="142" rx="4" fill="#1a2634" stroke="#4a6075"/>
+                  <rect id="bed-a-fill" x="380" y="170" width="70" height="138" rx="3" fill="#22b8cf" opacity="0.65"/>
+                  <rect id="bed-a-sat" x="380" y="270" width="70" height="38" rx="2" fill="#f08c00" opacity="0.85"/>
+                </g>
+                <!-- Internal Flow arrows -->
+                <text x="415" y="238" fill="#fff" font-size="22" font-weight="900" text-anchor="middle" id="tower-a-arrow" opacity="0.85">▲</text>
+                <!-- Label -->
+                <rect x="373" y="135" width="84" height="18" rx="3" fill="#0d151d" stroke="#4dabf7"/>
+                <text x="415" y="148" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">TOUR A</text>
+                <text x="415" y="335" fill="#63e6be" font-size="10" font-weight="700" text-anchor="middle" id="tower-a-role">SÉCHAGE</text>
+                <text x="415" y="303" fill="#fff" font-size="10" font-family="Consolas" font-weight="700" text-anchor="middle" id="tower-a-sat">Gel: 22%</text>
+              </g>
+
+              <!-- ===== TOWER B ===== -->
+              <g class="pid-click" onclick="openFaceplate('TOWER_B')" onmouseenter="showTip(event,'TOWER_B')" onmouseleave="hideTip()">
+                <rect x="592" y="340" width="10" height="118" fill="#495057"/>
+                <rect x="668" y="340" width="10" height="118" fill="#495057"/>
+                <rect x="585" y="130" width="100" height="215" rx="36" fill="url(#glassTower)" stroke="#8da2b5" stroke-width="2.5"/>
+                <rect x="578" y="156" width="114" height="7" rx="2" fill="#6c7f94" stroke="#212529"/>
+                <rect x="578" y="314" width="114" height="7" rx="2" fill="#6c7f94" stroke="#212529"/>
+                <g id="bed-b">
+                  <rect x="598" y="168" width="74" height="142" rx="4" fill="#1a2634" stroke="#4a6075"/>
+                  <rect id="bed-b-fill" x="600" y="170" width="70" height="138" rx="3" fill="#22b8cf" opacity="0.65"/>
+                  <rect id="bed-b-sat" x="600" y="210" width="70" height="98" rx="2" fill="#f08c00" opacity="0.85"/>
+                </g>
+                <text x="635" y="238" fill="#fff" font-size="22" font-weight="900" text-anchor="middle" id="tower-b-arrow" opacity="0.85">▼</text>
+                <rect x="593" y="135" width="84" height="18" rx="3" fill="#0d151d" stroke="#4dabf7"/>
+                <text x="635" y="148" fill="#fff" font-size="11" font-weight="800" text-anchor="middle">TOUR B</text>
+                <text x="635" y="335" fill="#ffa94d" font-size="10" font-weight="700" text-anchor="middle" id="tower-b-role">RÉGÉNÉRATION</text>
+                <text x="635" y="303" fill="#fff" font-size="10" font-family="Consolas" font-weight="700" text-anchor="middle" id="tower-b-sat">Gel: 68%</text>
+              </g>
+
+              <!-- ===== ORIFICE RO-01 ===== -->
+              <g class="pid-click" transform="translate(525,115)" onclick="openFaceplate('RO01')" onmouseenter="showTip(event,'RO01')" onmouseleave="hideTip()">
+                <rect x="-24" y="-13" width="48" height="26" rx="3" fill="#2b3847" stroke="#ffa94d" stroke-width="1.5"/>
+                <line x1="-8" y1="-11" x2="-8" y2="11" stroke="#ffd43b" stroke-width="2.5"/>
+                <line x1="8" y1="-11" x2="8" y2="11" stroke="#ffd43b" stroke-width="2.5"/>
+                <circle cx="0" cy="0" r="3" fill="#ff922b" id="ro01-dot"/>
+                <text x="0" y="-17" fill="#ffd43b" font-size="10" font-weight="800" text-anchor="middle">RO-01</text>
+                <text x="0" y="25" fill="#adb5bd" font-size="9" font-family="Consolas" text-anchor="middle" id="ro01-lbl">14% Purge</text>
+              </g>
+
+              <!-- ===== EXHAUST SILENCERS ===== -->
+              <g transform="translate(465,426)">
+                <rect x="-14" y="0" width="28" height="24" rx="4" fill="#495057" stroke="#adb5bd"/>
+                <line x1="-9" y1="6" x2="9" y2="6" stroke="#212529" stroke-width="2"/>
+                <line x1="-9" y1="12" x2="9" y2="12" stroke="#212529" stroke-width="2"/>
+                <line x1="-9" y1="18" x2="9" y2="18" stroke="#212529" stroke-width="2"/>
+                <text x="0" y="-5" fill="#98aec2" font-size="8.5" text-anchor="middle">SIL-A</text>
+              </g>
+              <g transform="translate(685,426)">
+                <rect x="-14" y="0" width="28" height="24" rx="4" fill="#495057" stroke="#adb5bd"/>
+                <line x1="-9" y1="6" x2="9" y2="6" stroke="#212529" stroke-width="2"/>
+                <line x1="-9" y1="12" x2="9" y2="12" stroke="#212529" stroke-width="2"/>
+                <line x1="-9" y1="18" x2="9" y2="18" stroke="#212529" stroke-width="2"/>
+                <text x="0" y="-5" fill="#98aec2" font-size="8.5" text-anchor="middle">SIL-B</text>
+              </g>
+
+              <!-- ===== 6 PNEUMATIC VALVES (XV01A/B, XV03A/B, XV04A/B) ===== -->
+              <!-- Valve helper layout: bowtie + actuator + lamp + tag -->
+              <g id="v-XV01A" class="pid-click" transform="translate(330,332)" onclick="openFaceplate('XV01A')" onmouseenter="showTip(event,'XV01A')" onmouseleave="hideTip()">
+                <polygon points="-11,-12 11,-12 0,0" fill="#2b9e44" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <polygon points="-11,12 11,12 0,0" fill="#2b9e44" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <line x1="0" y1="0" x2="-20" y2="0" stroke="#ccc" stroke-width="2"/>
+                <rect x="-32" y="-9" width="13" height="18" rx="2" fill="#343a40" stroke="#adb5bd"/>
+                <circle cx="-25" cy="0" r="4" fill="#00e639" class="v-lamp"/>
+                <text x="-37" y="4" fill="#e9f2fa" font-size="10" font-weight="700" text-anchor="end">XV01A</text>
+              </g>
+              <g id="v-XV01B" class="pid-click" transform="translate(550,332)" onclick="openFaceplate('XV01B')" onmouseenter="showTip(event,'XV01B')" onmouseleave="hideTip()">
+                <polygon points="-11,-12 11,-12 0,0" fill="#c92a2a" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <polygon points="-11,12 11,12 0,0" fill="#c92a2a" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <line x1="0" y1="0" x2="-20" y2="0" stroke="#ccc" stroke-width="2"/>
+                <rect x="-32" y="-9" width="13" height="18" rx="2" fill="#343a40" stroke="#adb5bd"/>
+                <circle cx="-25" cy="0" r="4" fill="#ff3b3b" class="v-lamp"/>
+                <text x="-37" y="4" fill="#e9f2fa" font-size="10" font-weight="700" text-anchor="end">XV01B</text>
+              </g>
+              <g id="v-XV03A" class="pid-click" transform="translate(415,93)" onclick="openFaceplate('XV03A')" onmouseenter="showTip(event,'XV03A')" onmouseleave="hideTip()">
+                <polygon points="-10,-10 10,-10 0,0" fill="#2b9e44" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <polygon points="-10,10 10,10 0,0" fill="#2b9e44" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <line x1="0" y1="0" x2="-18" y2="0" stroke="#ccc" stroke-width="2"/>
+                <rect x="-30" y="-8" width="12" height="16" rx="2" fill="#343a40" stroke="#adb5bd"/>
+                <circle cx="-24" cy="0" r="3.8" fill="#00e639" class="v-lamp"/>
+                <text x="-35" y="4" fill="#e9f2fa" font-size="10" font-weight="700" text-anchor="end">XV03A</text>
+              </g>
+              <g id="v-XV03B" class="pid-click" transform="translate(635,93)" onclick="openFaceplate('XV03B')" onmouseenter="showTip(event,'XV03B')" onmouseleave="hideTip()">
+                <polygon points="-10,-10 10,-10 0,0" fill="#c92a2a" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <polygon points="-10,10 10,10 0,0" fill="#c92a2a" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <line x1="0" y1="0" x2="18" y2="0" stroke="#ccc" stroke-width="2"/>
+                <rect x="18" y="-8" width="12" height="16" rx="2" fill="#343a40" stroke="#adb5bd"/>
+                <circle cx="24" cy="0" r="3.8" fill="#ff3b3b" class="v-lamp"/>
+                <text x="35" y="4" fill="#e9f2fa" font-size="10" font-weight="700" text-anchor="start">XV03B</text>
+              </g>
+              <g id="v-XV04A" class="pid-click" transform="translate(445,375)" onclick="openFaceplate('XV04A')" onmouseenter="showTip(event,'XV04A')" onmouseleave="hideTip()">
+                <polygon points="-10,-10 10,-10 0,0" fill="#c92a2a" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <polygon points="-10,10 10,10 0,0" fill="#c92a2a" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <line x1="0" y1="0" x2="18" y2="0" stroke="#ccc" stroke-width="2"/>
+                <rect x="18" y="-8" width="12" height="16" rx="2" fill="#343a40" stroke="#adb5bd"/>
+                <circle cx="24" cy="0" r="3.8" fill="#ff3b3b" class="v-lamp"/>
+                <text x="34" y="4" fill="#ffd43b" font-size="10" font-weight="700" text-anchor="start">XV04A</text>
+              </g>
+              <g id="v-XV04B" class="pid-click" transform="translate(665,375)" onclick="openFaceplate('XV04B')" onmouseenter="showTip(event,'XV04B')" onmouseleave="hideTip()">
+                <polygon points="-10,-10 10,-10 0,0" fill="#c92a2a" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <polygon points="-10,10 10,10 0,0" fill="#c92a2a" stroke="#fff" stroke-width="1.2" class="v-body"/>
+                <line x1="0" y1="0" x2="18" y2="0" stroke="#ccc" stroke-width="2"/>
+                <rect x="18" y="-8" width="12" height="16" rx="2" fill="#343a40" stroke="#adb5bd"/>
+                <circle cx="24" cy="0" r="3.8" fill="#ff3b3b" class="v-lamp"/>
+                <text x="34" y="4" fill="#ffd43b" font-size="10" font-weight="700" text-anchor="start">XV04B</text>
+              </g>
+
+              <!-- ===== INSTRUMENTS: PT-01, PI-01, PT-A, PT-B, PT-02, AT-01 ===== -->
+              <!-- PT-01 Inlet -->
+              <g class="pid-click" transform="translate(245,375)" onclick="openFaceplate('PT01')" onmouseenter="showTip(event,'PT01')" onmouseleave="hideTip()">
+                <line x1="0" y1="0" x2="0" y2="-40" stroke="#adb5bd" stroke-width="2"/>
+                <circle cx="0" cy="-54" r="18" fill="#18232e" stroke="#339af0" stroke-width="2"/>
+                <text x="0" y="-57" fill="#74c0fc" font-size="9" font-weight="800" text-anchor="middle">PT-01</text>
+                <text x="0" y="-46" fill="#fff" font-size="9.5" font-family="Consolas" font-weight="700" text-anchor="middle" id="svg-pt01">7.2b</text>
+              </g>
+              <!-- PI-01 Dial Gauge -->
+              <g class="pid-click" transform="translate(245,425)" onclick="openFaceplate('PI01')" onmouseenter="showTip(event,'PI01')" onmouseleave="hideTip()">
+                <line x1="0" y1="-50" x2="0" y2="-16" stroke="#adb5bd" stroke-width="2"/>
+                <circle cx="0" cy="0" r="18" fill="#f8f9fa" stroke="#495057" stroke-width="2.5"/>
+                <text x="0" y="-6" fill="#212529" font-size="7.5" font-weight="800" text-anchor="middle">PI-01</text>
+                <line id="needle-pi01" x1="0" y1="0" x2="10" y2="-8" stroke="#c92a2a" stroke-width="2" stroke-linecap="round"/>
+                <circle cx="0" cy="0" r="2.5" fill="#212529"/>
+              </g>
+
+              <!-- PT-A + Gauge A -->
+              <g class="pid-click" transform="translate(332,190)" onclick="openFaceplate('PTA')" onmouseenter="showTip(event,'PTA')" onmouseleave="hideTip()">
+                <line x1="33" y1="0" x2="18" y2="0" stroke="#adb5bd" stroke-width="2"/>
+                <circle cx="0" cy="0" r="20" fill="#18232e" stroke="#63e6be" stroke-width="2"/>
+                <text x="0" y="-5" fill="#63e6be" font-size="8.5" font-weight="800" text-anchor="middle">PT-A</text>
+                <text x="0" y="8" fill="#fff" font-size="10" font-family="Consolas" font-weight="700" text-anchor="middle" id="svg-pta">7.2b</text>
+              </g>
+
+              <!-- PT-B + Gauge B -->
+              <g class="pid-click" transform="translate(718,190)" onclick="openFaceplate('PTB')" onmouseenter="showTip(event,'PTB')" onmouseleave="hideTip()">
+                <line x1="-33" y1="0" x2="-18" y2="0" stroke="#adb5bd" stroke-width="2"/>
+                <circle cx="0" cy="0" r="20" fill="#18232e" stroke="#ffa94d" stroke-width="2"/>
+                <text x="0" y="-5" fill="#ffa94d" font-size="8.5" font-weight="800" text-anchor="middle">PT-B</text>
+                <text x="0" y="8" fill="#fff" font-size="10" font-family="Consolas" font-weight="700" text-anchor="middle" id="svg-ptb">0.2b</text>
+              </g>
+
+              <!-- PT-02 Outlet -->
+              <g class="pid-click" transform="translate(770,76)" onclick="openFaceplate('PT02')" onmouseenter="showTip(event,'PT02')" onmouseleave="hideTip()">
+                <line x1="0" y1="0" x2="0" y2="34" stroke="#adb5bd" stroke-width="2"/>
+                <circle cx="0" cy="50" r="19" fill="#18232e" stroke="#22b8cf" stroke-width="2"/>
+                <text x="0" y="46" fill="#66d9e8" font-size="9" font-weight="800" text-anchor="middle">PT-02</text>
+                <text x="0" y="58" fill="#fff" font-size="9.5" font-family="Consolas" font-weight="700" text-anchor="middle" id="svg-pt02">7.1b</text>
+              </g>
+
+              <!-- Dry Air Outlet Arrow -->
+              <g transform="translate(865,76)">
+                <polygon points="0,-9 20,0 0,9" fill="#22b8cf"/>
+                <text x="24" y="-3" fill="#66d9e8" font-size="10.5" font-weight="800">AIR SEC</text>
+                <text x="24" y="10" fill="#98aec2" font-size="9.5">Vers Réseau</text>
+              </g>
+
+              <!-- AT-01 DEW POINT ANALYZER CABINET -->
+              <g class="pid-click" transform="translate(835,138)" onclick="openFaceplate('AT01')" onmouseenter="showTip(event,'AT01')" onmouseleave="hideTip()">
+                <line x1="0" y1="-62" x2="0" y2="0" stroke="#22b8cf" stroke-width="2" stroke-dasharray="4 2"/>
+                <rect x="-46" y="0" width="122" height="106" rx="4" fill="#1c2733" stroke="#22b8cf" stroke-width="2" id="svg-at01-box"/>
+                <text x="15" y="17" fill="#66d9e8" font-size="10.5" font-weight="800" text-anchor="middle">AT-01 HYGROMÈTRE</text>
+                <text x="15" y="29" fill="#8da2b5" font-size="8.5" text-anchor="middle">ISO 8573-3 (4–20 mA)</text>
+                <rect x="-36" y="36" width="102" height="32" rx="2" fill="#0b1219" stroke="#354759"/>
+                <text x="15" y="58" fill="#51cf66" font-size="16" font-family="Consolas" font-weight="800" text-anchor="middle" id="svg-at01-val">-42.0 °C</text>
+                <text x="15" y="83" fill="#e6eef5" font-size="9.5" font-family="Consolas" text-anchor="middle" id="svg-at01-ppm">13.8 ppm(v)</text>
+                <text x="15" y="98" fill="#63e6be" font-size="9.5" font-weight="700" text-anchor="middle" id="svg-at01-cls">ISO 8573-1: CLASSE 2</text>
+              </g>
+
+              <!-- PLC CABINET + STACK LIGHT -->
+              <g class="pid-click" transform="translate(835,285)" onclick="togglePlcsim()" onmouseenter="showTip(event,'PLC')" onmouseleave="hideTip()">
+                <!-- Stack Light -->
+                <line x1="15" y1="0" x2="15" y2="-32" stroke="#adb5bd" stroke-width="3"/>
+                <rect x="7" y="-68" width="16" height="12" rx="2" fill="#551515" stroke="#222" id="stack-red"/>
+                <rect x="7" y="-56" width="16" height="12" rx="2" fill="#593c00" stroke="#222" id="stack-amber"/>
+                <rect x="7" y="-44" width="16" height="12" rx="2" fill="#00e639" stroke="#222" id="stack-green"/>
+                <!-- Cabinet -->
+                <rect x="-46" y="0" width="122" height="155" rx="4" fill="#2c3a47" stroke="#6c7f94" stroke-width="2"/>
+                <text x="15" y="18" fill="#fff" font-size="10.5" font-weight="800" text-anchor="middle">ARMOIRE API S7-300</text>
+                <rect x="-36" y="26" width="102" height="62" rx="2" fill="#0f1b29" stroke="#4dabf7"/>
+                <text x="-30" y="42" fill="#63e6be" font-size="9.5" font-family="Consolas" id="plc-scr-1">ÉTAPE: E1</text>
+                <text x="-30" y="57" fill="#ffd43b" font-size="9.5" font-family="Consolas" id="plc-scr-2">TIMER: 005s</text>
+                <text x="-30" y="72" fill="#74c0fc" font-size="9" font-family="Consolas" id="plc-scr-3">A:SEC  B:ATT</text>
+                <text x="-30" y="83" fill="#adb5bd" font-size="8.5" font-family="Consolas" id="plc-scr-4">CPU 314C-2 DP</text>
+                <!-- Pushbuttons -->
+                <circle cx="-18" cy="112" r="8" fill="#2b9e44" stroke="#fff" stroke-width="1"/>
+                <circle cx="15" cy="112" r="8" fill="#e03131" stroke="#fff" stroke-width="1"/>
+                <circle cx="48" cy="112" r="8" fill="#f08c00" stroke="#fff" stroke-width="1"/>
+                <text x="15" y="142" fill="#98aec2" font-size="9" text-anchor="middle">Cliquer → S7-PLCSIM</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- Operator Control Strip -->
+          <div class="op-strip">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button class="op-btn start" onclick="cmdStart()">▶ MARCHE (I0.0)</button>
+              <button class="op-btn stop" onclick="cmdStop()">■ ARRÊT (I0.1)</button>
+              <button class="op-btn estop" id="btn-estop" onclick="cmdEstop()">🛑 ARRÊT URGENCE (I0.2)</button>
+              <button class="op-btn ack" onclick="ackAllAlarms()">🔔 ACQUITTER (I0.3)</button>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <button class="op-btn mode-on" id="btn-auto" onclick="toggleAutoManu()">⚙️ MODE: AUTO</button>
+              <button class="op-btn" id="btn-eco" onclick="toggleEcoMode()">🌿 CYCLE: FIXE 5 MIN</button>
+              <button class="op-btn" onclick="swapTowersNow()">⇄ INVERSER A↔B</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- F2: TRENDS -->
+        <div class="wincc-screen" id="wscr-trends">
+          <div class="w-card" style="flex:1; display:flex; flex-direction:column;">
+            <h3>
+              <span>📈 WinCC OnlineTrendControl — Courbes Temps Réel (AT-01, PT-A, PT-B, Saturation Gel)</span>
+              <div style="display:flex; gap:6px;">
+                <button class="ctrl-btn" onclick="clearTrends()">Effacer</button>
+                <button class="ctrl-btn" onclick="exportTrendsCsv()">⬇ Exporter CSV</button>
+              </div>
+            </h3>
+            <div style="display:flex; gap:14px; font-size:11px; margin-bottom:6px; flex-wrap:wrap;">
+              <span style="color:#22b8cf">━ AT-01 Point de Rosée (°C)</span>
+              <span style="color:#ff6b6b">┄ Limite ISO Cl.2 (-40 °C)</span>
+              <span style="color:#51cf66">━ PT-A Pression Tour A (bar)</span>
+              <span style="color:#ffa94d">━ PT-B Pression Tour B (bar)</span>
+              <span style="color:#cc5de8">━ Saturation Gel A (%)</span>
+              <span style="color:#ffd43b">━ Saturation Gel B (%)</span>
+            </div>
+            <div style="flex:1; min-height:260px; position:relative;">
+              <canvas id="trend-canvas" style="width:100%; height:100%; display:block; background:#0f161e; border:1px solid #324354;"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- F3: ALARMS -->
+        <div class="wincc-screen" id="wscr-alarms">
+          <div class="w-card" style="flex:1; display:flex; flex-direction:column; overflow:hidden;">
+            <h3>
+              <span>🔔 WinCC AlarmControl — Journal des Alarmes &amp; Événements</span>
+              <div style="display:flex; gap:6px;">
+                <button class="op-btn ack" style="padding:3px 8px;" onclick="ackAllAlarms()">Acquitter Tout</button>
+                <button class="ctrl-btn" onclick="clearGoneAlarms()">Purger Acquittées</button>
+              </div>
+            </h3>
+            <div style="flex:1; overflow:auto;">
+              <table class="w-table">
+                <thead>
+                  <tr><th>Heure</th><th>ID</th><th>Classe</th><th>Tag PLC</th><th>Message d'Alarme</th><th>État</th><th>Action</th></tr>
+                </thead>
+                <tbody id="alarm-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- F4: ISO 8573-1 & ISO 7183 -->
+        <div class="wincc-screen" id="wscr-iso">
+          <div class="w-grid-2">
+            <div class="w-card">
+              <h3>
+                <span>🌡️ Conditions Environnementales (ISO 7183)</span>
+                <div style="display:flex; gap:4px;">
+                  <button class="ctrl-btn" onclick="setEnvPreset('doc')">Silicair 7.2b</button>
+                  <button class="ctrl-btn" onclick="setEnvPreset('iso')">Réf. ISO 7183</button>
+                  <button class="ctrl-btn red" onclick="setEnvPreset('hot')">Cas 48°C</button>
+                </div>
+              </h3>
+              <div class="slider-row">
+                <label><span>Température Air Entrée (TT-01) — Réf. ISO 7183: 35 °C</span><b class="mono" id="lbl-tin">35.0 °C</b></label>
+                <input type="range" id="sl-tin" min="15" max="55" step="0.5" value="35" oninput="updateEnvSliders()">
+              </div>
+              <div class="slider-row">
+                <label><span>Température Ambiante — Réf. ISO 7183: 25 °C</span><b class="mono" id="lbl-tamb">25.0 °C</b></label>
+                <input type="range" id="sl-tamb" min="5" max="45" step="0.5" value="25" oninput="updateEnvSliders()">
+              </div>
+              <div class="slider-row">
+                <label><span>Pression Entrée (PT-01) — Réf. ISO 7183: 7.0 bar</span><b class="mono" id="lbl-pin">7.2 bar</b></label>
+                <input type="range" id="sl-pin" min="4.5" max="10.0" step="0.1" value="7.2" oninput="updateEnvSliders()">
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px;" id="iso-chips"></div>
+              <div style="margin-top:10px; font-size:11px; color:#98aec2; line-height:1.45;">
+                <b>Norme ISO 8573-3 :</b> Méthode de mesure d'humidité par hygromètre AT-01 en sortie sécheur.<br>
+                <b>Modèle illustratif :</b> Une élévation de T_entrée augmente la teneur en vapeur d'eau saturante et accélère la saturation du gel de silice (baisse vers Classe 3 si T_entrée &gt; 42 °C).
+              </div>
+            </div>
+
+            <div class="w-card">
+              <h3><span>📋 Classes d'Humidité ISO 8573-1:2010</span><span class="mono" id="iso-live-badge">[–:2:–]</span></h3>
+              <table class="w-table">
+                <thead><tr><th>Classe</th><th>Point de Rosée Pression (Tdp)</th><th>Teneur Eau (g/m³)</th><th>Application</th></tr></thead>
+                <tbody id="iso-table-body">
+                  <tr data-cls="1"><td>Classe 1</td><td>≤ -70 °C</td><td>0.003</td><td>Électronique / Pharma critique</td></tr>
+                  <tr data-cls="2" class="iso-active"><td>Classe 2 (Cible Silicair)</td><td>≤ -40 °C</td><td>0.12</td><td>Air instrumentation / Extérieur</td></tr>
+                  <tr data-cls="3"><td>Classe 3</td><td>≤ -20 °C</td><td>0.88</td><td>Pneumatique industriel sévère</td></tr>
+                  <tr data-cls="4"><td>Classe 4</td><td>≤ +3 °C</td><td>6.0</td><td>Sécheurs frigorifiques standard</td></tr>
+                  <tr data-cls="5"><td>Classe 5</td><td>≤ +7 °C</td><td>7.8</td><td>Air atelier général</td></tr>
+                  <tr data-cls="6"><td>Classe 6</td><td>≤ +10 °C</td><td>9.4</td><td>Outillage pneumatique basique</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="w-card">
+            <h3>
+              <span>📝 Table de Scénarios pour le Mémoire (Résultats de Simulation)</span>
+              <div style="display:flex; gap:6px;">
+                <button class="ctrl-btn green" onclick="captureScenario()">+ Capturer État Actuel</button>
+                <button class="ctrl-btn" onclick="copyScenarios()">📋 Copier Markdown</button>
+              </div>
+            </h3>
+            <table class="w-table">
+              <thead><tr><th>#</th><th>Scénario</th><th>P_in (bar)</th><th>T_in (°C)</th><th>T_amb (°C)</th><th>AT-01 (°C)</th><th>ppm(v)</th><th>Classe ISO</th><th>Conformité</th></tr></thead>
+              <tbody id="scenario-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- F5: AMDEC FAULT INJECTION -->
+        <div class="wincc-screen" id="wscr-faults">
+          <div class="w-card">
+            <h3>
+              <span>⚠️ Injection de Défauts (Analyse AMDEC / Validation Sécurité PLC)</span>
+              <button class="ctrl-btn green" onclick="resetAllFaults()">✔ Réinitialiser Tous les Défauts</button>
+            </h3>
+            <div class="w-grid-3" id="fault-grid"></div>
+          </div>
+        </div>
+
+        <!-- F6: PARAMETERS & CYCLE -->
+        <div class="wincc-screen" id="wscr-params">
+          <div class="w-grid-2">
+            <div class="w-card">
+              <h3>⏱️ Temporisations Automate S7-300 (Timers S5T)</h3>
+              <table class="w-table">
+                <thead><tr><th>Timer</th><th>Étape GRAFCET</th><th>Valeur Actuelle</th><th>Consigne (s)</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">T1</td><td>E1 — Initialisation / Stabilisation</td><td class="mono" id="p-t1-cur">5 s</td><td><input type="number" id="in-t1" value="5" min="2" max="60" style="width:65px" onchange="updateTimers()"></td></tr>
+                  <tr><td class="mono">T2</td><td>E2 — Dépressurisation Tour</td><td class="mono" id="p-t2-cur">15 s</td><td><input type="number" id="in-t2" value="15" min="5" max="60" style="width:65px" onchange="updateTimers()"></td></tr>
+                  <tr><td class="mono">T3</td><td>E3 — Régénération / Purge RO-01</td><td class="mono" id="p-t3-cur">210 s</td><td><input type="number" id="in-t3" value="210" min="20" max="600" style="width:65px" onchange="updateTimers()"></td></tr>
+                  <tr><td class="mono">T4</td><td>E4 — Repressurisation Lente</td><td class="mono" id="p-t4-cur">68 s</td><td><input type="number" id="in-t4" value="68" min="10" max="180" style="width:65px" onchange="updateTimers()"></td></tr>
+                  <tr><td class="mono">T5</td><td>E5 — Équilibrage Sans À-coup</td><td class="mono" id="p-t5-cur">2 s</td><td><input type="number" id="in-t5" value="2" min="1" max="15" style="width:65px" onchange="updateTimers()"></td></tr>
+                </tbody>
+              </table>
+              <div style="margin-top:8px; font-size:11px; color:#98aec2;">
+                Durée totale demi-cycle : <b class="mono" id="p-total-cycle" style="color:#63e6be">300 s (5.0 min)</b> — Conforme au cahier des charges Silicair (15s + 210s + 68s + 2s + 5s).
+              </div>
+            </div>
+            <div class="w-card">
+              <h3>🌿 Optimisation Énergétique &amp; Raccourcis Présentation</h3>
+              <p style="font-size:11.5px; color:#c8d8e8; line-height:1.5; margin-bottom:8px;">
+                <b>Comparaison Cycle Fixe vs Commutation AT-01 :</b> En mode <b>Éco (I0.5=1)</b>, le sécheur prolonge la phase de séchage tant que le point de rosée AT-01 reste sous <code>-42 °C</code>, réduisant la consommation d'air de purge RO-01 (~14% du débit nominal).
+              </p>
+              <div style="display:flex; gap:10px; margin-bottom:10px;">
+                <div class="wincc-kpi" style="flex:1; text-align:left;"><span class="lbl">Purge Consommée</span><span class="val" id="eco-used">0.0 Nm³</span></div>
+                <div class="wincc-kpi" style="flex:1; text-align:left;"><span class="lbl">Économie Mode Éco</span><span class="val" style="color:#ffd43b" id="eco-saved">0.0 Nm³ (0%)</span></div>
+              </div>
+              <div style="background:#151e27; border:1px solid #324354; padding:8px; border-radius:3px; font-size:11px; line-height:1.6;">
+                <b>Raccourcis Clavier pour la Soutenance :</b><br>
+                <code>Espace</code> Pause/Reprise &nbsp;|&nbsp; <code>← / →</code> Étape Préc./Suiv. &nbsp;|&nbsp; <code>F</code> Plein Écran<br>
+                <code>1</code> STEP 7 &nbsp;|&nbsp; <code>2</code> WinCC &nbsp;|&nbsp; <code>3</code> Vue Double &nbsp;|&nbsp; <code>P</code> S7-PLCSIM
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- F7: 3D SILICAIR + ATLAS COPCO VIEW -->
+        <div class="wincc-screen" id="wscr-3d">
+          <div class="w-card" style="flex:1; display:flex; flex-direction:column; padding:6px; gap:6px; overflow:hidden;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+              <div style="font-weight:700; color:#66d9e8; font-size:12px;">🧊 Vue 3D Interactive — Atlas Copco GA 37 + Sécheur Silicair (Pilotée par API S7-400)</div>
+              <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                <button class="ctrl-btn" onclick="setCam3D('persp')">Perspective</button>
+                <button class="ctrl-btn" onclick="setCam3D('front')">Face</button>
+                <button class="ctrl-btn" onclick="setCam3D('top')">Dessus</button>
+                <button class="ctrl-btn" onclick="setCam3D('comp')">الضاغط (Atlas Copco)</button>
+                <button class="ctrl-btn" onclick="setCam3D('dryer')">المجفف (Silicair)</button>
+              </div>
+            </div>
+            <div style="flex:1; position:relative; min-height:300px; background:#0b1118; border:1px solid #354759; border-radius:3px; overflow:hidden;">
+              <canvas id="canvas-3d" style="width:100%; height:100%; display:block; cursor:grab;"></canvas>
+              <div id="hud-3d" style="position:absolute; top:8px; left:8px; background:rgba(12,18,26,0.85); border:1px solid #3d4f63; padding:5px 9px; border-radius:3px; font-size:11px; pointer-events:none;">
+                <b style="color:#63e6be" id="hud-3d-stage">E1 • Tour A Sèche</b> | <span class="mono" id="hud-3d-dp">AT-01: -43.5 °C</span> | <span style="color:#98aec2">Glisser: Pivoter • Molette: Zoom</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /wincc-content -->
+
+      <!-- WinCC Function Keys Bottom Bar -->
+      <div class="wincc-fnbar">
+        <button class="wincc-fn active" id="wfn-pid" onclick="setWinccScreen('pid')"><kbd>F1</kbd> Procédé</button>
+        <button class="wincc-fn" id="wfn-trends" onclick="setWinccScreen('trends')"><kbd>F2</kbd> Tendances</button>
+        <button class="wincc-fn" id="wfn-alarms" onclick="setWinccScreen('alarms')"><kbd>F3</kbd> Alarmes <span id="fn-alm-cnt"></span></button>
+        <button class="wincc-fn" id="wfn-iso" onclick="setWinccScreen('iso')"><kbd>F4</kbd> Normes ISO</button>
+        <button class="wincc-fn" id="wfn-faults" onclick="setWinccScreen('faults')"><kbd>F5</kbd> Défauts AMDEC</button>
+        <button class="wincc-fn" id="wfn-params" onclick="setWinccScreen('params')"><kbd>F6</kbd> Paramètres</button>
+        <button class="wincc-fn" id="wfn-3d" onclick="setWinccScreen('3d')"><kbd>F7</kbd> Vue 3D</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== FLOATING DRAGGABLE S7-PLCSIM1 MODULE (FIG. 4.4) ===== -->
+<div id="plcsim-win">
+  <div class="plcsim-hdr" id="plcsim-drag">
+    <span>🎛️ S7-PLCSIM1 — PLCSIM(MPI) • CPU 416-2 DP</span>
+    <button class="s7-win-btn" onclick="togglePlcsim()">×</button>
+  </div>
+  <div class="plcsim-body">
+    <div class="plcsim-box">
+      <div class="plcsim-box-title"><span>CPU 416-2 DP</span><span class="mono" id="plcsim-scan">4 ms</span></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div class="plcsim-leds">
+          <div><span class="led-dot led-off" id="led-sf"></span> SF</div>
+          <div><span class="led-dot led-off" id="led-bf"></span> DP</div>
+          <div><span class="led-dot led-green" id="led-dc5v"></span> DC5V</div>
+          <div><span class="led-dot led-off" id="led-frce"></span> FRCE</div>
+          <div><span class="led-dot led-green" id="led-run"></span> RUN</div>
+          <div><span class="led-dot led-off" id="led-stop"></span> STOP</div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:2px; font-size:10.5px;">
+          <label><input type="radio" name="cpumode" value="RUN-P" checked onchange="setCpuMode('RUN-P')"> RUN-P</label>
+          <label><input type="radio" name="cpumode" value="RUN" onchange="setCpuMode('RUN')"> RUN</label>
+          <label><input type="radio" name="cpumode" value="STOP" onchange="setCpuMode('STOP')"> STOP</label>
+        </div>
+        <button class="s7-tb-btn" style="border:1px solid #808080; font-weight:700;" onclick="cpuMres()">MRES</button>
+      </div>
+    </div>
+
+    <div class="plcsim-box">
+      <div class="plcsim-box-title"><span>IB 0 — Entrées TOR (Cliquer pour forcer)</span><span class="mono" id="ib0-hex">0xD1</span></div>
+      <div class="plcsim-bit-row" id="plcsim-ib0"></div>
+    </div>
+
+    <div class="plcsim-box">
+      <div class="plcsim-box-title"><span>QB 0 — Sorties TOR (XV01..XV04)</span><span class="mono" id="qb0-hex">0x45</span></div>
+      <div class="plcsim-bit-row" id="plcsim-qb0"></div>
+    </div>
+
+    <div class="plcsim-box">
+      <div class="plcsim-box-title"><span>MB 0 — Mémentos Chap. IV (xy01A..xy02B)</span><span class="mono" id="mb0-hex">0x03</span></div>
+      <div class="plcsim-bit-row" id="plcsim-mb0"></div>
+    </div>
+
+    <div class="plcsim-box">
+      <div class="plcsim-box-title"><span>MB 1..3 &amp; Timers T1..T5 (En ligne)</span><span class="mono" id="mb13-info">ON=1</span></div>
+      <div class="mono" style="font-size:10px; line-height:1.45;" id="plcsim-timers-live"></div>
+    </div>
+  </div>
+</div>
+
+<!-- HOVER TOOLTIP -->
+<div id="pid-tooltip"></div>
+
+<script>
+// ============================================================================
+// CORE SILICAIR PROCESS & SIEMENS S7-300 PLC ENGINE
+// ============================================================================
+const S = {
+  cpuMode: 'RUN-P',      // 'RUN-P', 'RUN', 'STOP'
+  monitorOn: true,
+  paused: false,
+  speed: 15,
+  lang: 'LAD',           // 'LAD', 'STL', 'SCL'
+  s7Node: 'FC1',
+  winccScreen: 'pid',
+  suiteMode: 'split',
+  activeFaceplate: null,
+
+  // Inputs (I0.0 .. I0.7)
+  I: {
+    0: true,   // I0.0 BP_MARCHE (latched start request)
+    1: false,  // I0.1 BP_ARRET
+    2: true,   // I0.2 AU_URGENCE (1 = OK, 0 = Tripped)
+    3: false,  // I0.3 BP_ACK
+    4: true,   // I0.4 SEL_AUTO (1 = Auto, 0 = Manu)
+    5: false,  // I0.5 SEL_ECO (1 = Dewpoint switching)
+    6: true,   // I0.6 COMP_RUN (Atlas Copco running)
+    7: true    // I0.7 PRESS_OK (>5 bar)
+  },
+  // Outputs (Q0.0 .. Q0.7)
+  Q: { 0: true, 1: false, 2: true, 3: false, 4: false, 5: false, 6: true, 7: false },
+  // Manual overrides when I0.4 == false
+  manuQ: { 0: true, 1: false, 2: true, 3: false, 4: false, 5: false },
+  // Valve feedback limit switches (I1.0 .. I1.5)
+  ZSO: { 0: true, 1: false, 2: true, 3: false, 4: false, 5: false },
+
+  // GRAFCET state
+  sysRun: true,
+  stage: 1,          // 1..6
+  activeTower: 'A',  // 'A' (Tour A drying, Tour B regenerating) or 'B'
+  stageTimer: 0,     // elapsed seconds in current stage
+  timers: { 1: 5, 2: 15, 3: 210, 4: 68, 5: 2, 6: 2 },
+
+  // Environment (ISO 7183)
+  env: { tIn: 35.0, tAmb: 25.0, pIn: 7.2 },
+
+  // Physical process state
+  pComp: 7.4,
+  pIn: 7.2,
+  pOut: 7.1,
+  pA: 7.2,
+  pB: 7.2,
+  satA: 20.0,     // % gel saturation (0..100)
+  satB: 78.0,     // % gel saturation (0..100)
+  dewPoint: -43.5,// °C
+  ppmV: 11.2,
+  isoClass: 2,
+  ro01Flow: false,
+  purgeShare: 0,
+  purgeUsedNm3: 0,
+  purgeSavedNm3: 0,
+  ecoHolding: false,
+
+  // Fault injection (AMDEC)
+  faults: {
+    xv04StuckClosed: false,
+    xv01StuckOpen: false,
+    ro01Clogged: false,
+    hotInlet: false,
+    compTrip: false,
+    at01Drift: false
+  },
+
+  // Alarms & Trends & Scenarios
+  alarms: [],
+  alarmSeq: 100,
+  trends: [],
+  scenarios: [],
+  forcedCount: 0,
+  lastTick: performance.now(),
+  simClockSec: 0
+};
+
+const STAGE_META = {
+  1: { name: 'E1 — Initialisation & Séchage', desc: 'Tour active en séchage à 7.2 bar, tour en attente isolée.', timerTag: 'T1' },
+  2: { name: 'E2 — Dépressurisation', desc: 'Ouverture XV04 de la tour à régénérer (7.2 → 0.1 bar via silencieux).', timerTag: 'T2' },
+  3: { name: 'E3 — Régénération / Purge RO-01', desc: 'Flux air sec calibré (~14%) via orifice RO-01 de haut en bas.', timerTag: 'T3' },
+  4: { name: 'E4 — Repressurisation Lente', desc: 'Fermeture XV04, montée progressive 0.1 → 7.2 bar sans choc sur le gel.', timerTag: 'T4' },
+  5: { name: 'E5 — Équilibrage Sans À-coup', desc: 'Ouverture simultanée XV01/XV03 (2 s) pour éviter toute chute de pression.', timerTag: 'T5' },
+  6: { name: 'E6 — Inversion Tours A ↔ B', desc: 'Basculement des rôles : la tour régénérée prend le relais en séchage.', timerTag: 'T6' }
+};
+
+const SYMBOLS = [
+  { addr: 'M 1.2', sym: 'ADS A', type: 'BOOL', comment: 'Adsorption / Séchage Tour A (Chap. IV)' },
+  { addr: 'M 1.3', sym: 'ADS B', type: 'BOOL', comment: 'Adsorption / Séchage Tour B (Chap. IV)' },
+  { addr: 'M 1.4', sym: 'depresurisation A', type: 'BOOL', comment: 'Dépressurisation Tour A (Chap. IV)' },
+  { addr: 'M 1.5', sym: 'depresurisation B', type: 'BOOL', comment: 'Dépressurisation Tour B (Chap. IV)' },
+  { addr: 'M 1.6', sym: 'depresurisation fi...', type: 'BOOL', comment: 'Dépressurisation finale Tour A (Chap. IV)' },
+  { addr: 'M 1.7', sym: 'depresurisation fi...', type: 'BOOL', comment: 'Dépressurisation finale Tour B (Chap. IV)' },
+  { addr: 'M 3.1', sym: 'off', type: 'BOOL', comment: 'Arrêt cycle sécheur (Chap. IV)' },
+  { addr: 'M 3.0', sym: 'ON', type: 'BOOL', comment: 'Marche cycle sécheur (Chap. IV)' },
+  { addr: 'M 2.0', sym: 'presurisation A', type: 'BOOL', comment: 'Pressurisation Tour A (Chap. IV)' },
+  { addr: 'M 2.1', sym: 'presurisation B', type: 'BOOL', comment: 'Pressurisation Tour B (Chap. IV)' },
+  { addr: 'M 0.1', sym: 'xy01A', type: 'BOOL', comment: 'Vanne admission Tour A (Chap. IV)' },
+  { addr: 'M 0.6', sym: 'xy01B', type: 'BOOL', comment: 'Vanne admission Tour B (Chap. IV)' },
+  { addr: 'M 0.2', sym: 'xy02A', type: 'BOOL', comment: 'Vanne sortie / purge Tour A (Chap. IV)' },
+  { addr: 'M 0.7', sym: 'xy02B', type: 'BOOL', comment: 'Vanne sortie / purge Tour B (Chap. IV)' },
+  { addr: 'M 0.3', sym: 'xy03A', type: 'BOOL', comment: 'Vanne sortie air sec Tour A (Chap. IV)' },
+  { addr: 'M 1.0', sym: 'xy03B', type: 'BOOL', comment: 'Vanne sortie air sec Tour B (Chap. IV)' },
+  { addr: 'M 0.4', sym: 'xy04A', type: 'BOOL', comment: 'Vanne échappement / silencieux A (Chap. IV)' },
+  { addr: 'M 1.1', sym: 'xy04B', type: 'BOOL', comment: 'Vanne échappement / silencieux B (Chap. IV)' },
+  { addr: 'M 0.5', sym: 'xy05', type: 'BOOL', comment: 'Mémento commutation / Reset SR (Chap. IV)' },
+  { addr: 'Q 0.0', sym: 'XV01A', type: 'BOOL', comment: 'Sortie DO32 — Admission Tour A' },
+  { addr: 'Q 0.1', sym: 'XV01B', type: 'BOOL', comment: 'Sortie DO32 — Admission Tour B' },
+  { addr: 'Q 0.2', sym: 'XV03A', type: 'BOOL', comment: 'Sortie DO32 — Sortie Air Sec Tour A' },
+  { addr: 'Q 0.3', sym: 'XV03B', type: 'BOOL', comment: 'Sortie DO32 — Sortie Air Sec Tour B' },
+  { addr: 'Q 0.4', sym: 'XV04A', type: 'BOOL', comment: 'Sortie DO32 — Purge Silencieux Tour A' },
+  { addr: 'Q 0.5', sym: 'XV04B', type: 'BOOL', comment: 'Sortie DO32 — Purge Silencieux Tour B' },
+  { addr: 'Q 0.6', sym: 'H_MARCHE', type: 'BOOL', comment: 'Voyant Vert Marche + Colonne lumineuse' },
+  { addr: 'Q 0.7', sym: 'H_ALARME', type: 'BOOL', comment: 'Voyant Rouge Alarme Point de Rosée / Défaut' },
+  { addr: 'PIW 256', sym: 'PT_01', type: 'INT', comment: 'Transmetteur pression entrée (0-10 bar, 4-20mA)' },
+  { addr: 'PIW 258', sym: 'PT_02', type: 'INT', comment: 'Transmetteur pression sortie (0-10 bar, 4-20mA)' },
+  { addr: 'PIW 260', sym: 'PT_A', type: 'INT', comment: 'Transmetteur pression Tour A (0-10 bar, 4-20mA)' },
+  { addr: 'PIW 262', sym: 'PT_B', type: 'INT', comment: 'Transmetteur pression Tour B (0-10 bar, 4-20mA)' },
+  { addr: 'PIW 264', sym: 'AT_01', type: 'INT', comment: 'Analyseur point de rosée (-80..+20°C, ISO 8573-3)' },
+  { addr: 'T 1..T 7', sym: 'TEMPO_CYCLE', type: 'S5TIME', comment: 'Temporisations S5 (5s / 15s / 210s / 68s / 2s)' }
+];
+
+const FAULT_DEFS = [
+  { key: 'xv04StuckClosed', title: 'Vanne XV04 bloquée fermée', tag: 'Q0.4/Q0.5', desc: 'Cause: Électrovanne grippée ou perte air pilote. Effet: La tour ne dépressurise pas → régénération impossible → saturation du gel et hausse AT-01.' },
+  { key: 'ro01Clogged', title: 'Orifice calibré RO-01 colmaté', tag: 'RO-01', desc: 'Cause: Poussières de gel de silice. Effet: Débit de purge nul (0%), la tour en régénération ne sèche pas et ne se repressurise pas.' },
+  { key: 'xv01StuckOpen', title: 'Vanne XV01 bloquée ouverte', tag: 'Q0.0/Q0.1', desc: 'Cause: Clapet endommagé. Effet: Discordance fin de course (ALM_VANNE) et fuite d\'air humide vers échappement.' },
+  { key: 'hotInlet', title: 'Surchauffe air entrée (48 °C)', tag: 'TT-01', desc: 'Cause: Encrassement aéroréfrigérant Atlas Copco. Effet: Charge en eau doublée → saturation rapide → déclassement ISO 8573-1 Classe 2 → Classe 3.' },
+  { key: 'compTrip', title: 'Défaut compresseur Atlas Copco', tag: 'I0.6 / PT-01', desc: 'Cause: Déclenchement thermique moteur. Effet: Chute de pression PT-01 < 5 bar → arrêt sécurité sécheur (PRESS_OK = 0).' },
+  { key: 'at01Drift', title: 'Dérive / Humidité critique AT-01', tag: 'PIW 264', desc: 'Cause: Percée d\'humidité sur gel saturé. Effet: Point de rosée > -32 °C → Alarme critique H_ALARME (Q0.7=1) + colonne rouge.' }
+];
+
+// Helpers: Siemens S7 0..27648 scaling & 4-20 mA
+function toPIW(val, min, max) {
+  const r = Math.max(0, Math.min(1, (val - min) / (max - min)));
+  return Math.round(r * 27648);
+}
+function toMA(val, min, max) {
+  const r = Math.max(0, Math.min(1, (val - min) / (max - min)));
+  return (4 + r * 16).toFixed(2);
+}
+function calcPpmV(tdpC, pBarG) {
+  // Magnus saturation vapor pressure (hPa) over ice/water
+  const a = tdpC < 0 ? 22.46 : 17.62;
+  const b = tdpC < 0 ? 272.62 : 243.12;
+  const es_hPa = 6.112 * Math.exp((a * tdpC) / (b + tdpC));
+  const pAbs_hPa = (pBarG + 1.01325) * 1000;
+  return Math.max(0.1, (es_hPa / pAbs_hPa) * 1e6);
+}
+function getIsoClass(tdp) {
+  if (tdp <= -70) return 1;
+  if (tdp <= -40) return 2;
+  if (tdp <= -20) return 3;
+  if (tdp <= 3) return 4;
+  if (tdp <= 7) return 5;
+  return 6;
+}
+function raiseAlarm(id, cls, tag, msg) {
+  const existing = S.alarms.find(a => a.id === id && a.state !== 'GONE_ACK');
+  if (existing) {
+    if (existing.state === 'GONE') existing.state = 'CAME';
+    return;
+  }
+  const now = new Date().toLocaleTimeString('fr-FR');
+  S.alarms.unshift({ seq: ++S.alarmSeq, time: now, id, cls, tag, msg, state: 'CAME' });
+  if (S.alarms.length > 60) S.alarms.pop();
+}
+function clearAlarmCond(id) {
+  S.alarms.forEach(a => {
+    if (a.id === id && a.state === 'CAME') a.state = 'GONE';
+    if (a.id === id && a.state === 'CAME_ACK') a.state = 'GONE_ACK';
+  });
+}
+
+// ============================================================================
+// PLC SCAN CYCLE + PHYSICAL PROCESS MODEL
+// ============================================================================
+function stepSimulation(dtReal) {
+  const dt = S.paused ? 0 : dtReal * S.speed;
+  S.simClockSec += dt;
+
+  // 1. Environment & Compressor
+  const effTin = S.faults.hotInlet ? 48.0 : S.env.tIn;
+  S.I[6] = !S.faults.compTrip;
+  const targetPin = S.I[6] ? S.env.pIn : 1.2;
+  S.pIn += (targetPin - S.pIn) * Math.min(1, dtReal * 2.5);
+  S.pComp = S.I[6] ? S.pIn + 0.2 : 0.0;
+  S.I[7] = S.pIn >= 5.0;
+
+  // 2. PLC Scan (only executes logic in RUN / RUN-P)
+  if (S.cpuMode === 'STOP') {
+    S.Q = { 0: false, 1: false, 2: false, 3: false, 4: false, 5: false, 6: false, 7: false };
+    S.sysRun = false;
+  } else {
+    // Safety interlocks
+    if (!S.I[2] || S.I[1] || !S.I[6] || !S.I[7]) {
+      S.sysRun = false;
+    } else if (S.I[0]) {
+      S.sysRun = true;
+    }
+
+    // GRAFCET progression when Running & Auto
+    if (S.sysRun && S.I[4] && dt > 0) {
+      const targetT = S.timers[S.stage] || 5;
+      // Eco Mode hold at end of stage 4 (repressurized, ready to switch) if dew point is dry enough
+      const activeSat = S.activeTower === 'A' ? S.satA : S.satB;
+      if (S.I[5] && S.stage === 4 && S.stageTimer >= targetT && S.dewPoint < -42.0 && activeSat < 78) {
+        S.ecoHolding = true;
+        S.purgeSavedNm3 += dt * 0.032; // ~14% nominal purge air saved
+      } else {
+        S.ecoHolding = false;
+        S.stageTimer += dt;
+        if (S.stageTimer >= targetT) {
+          S.stageTimer = 0;
+          if (S.stage < 6) {
+            S.stage++;
+          } else {
+            S.stage = 1;
+            S.activeTower = S.activeTower === 'A' ? 'B' : 'A';
+          }
+        }
+      }
+    }
+
+    // Compute Valve Outputs (FC2)
+    if (!S.I[4]) {
+      // Manual mode
+      for (let i = 0; i < 6; i++) S.Q[i] = !!S.manuQ[i];
+    } else if (!S.sysRun) {
+      for (let i = 0; i < 6; i++) S.Q[i] = false;
+    } else {
+      const aDry = S.activeTower === 'A';
+      let inA = false, inB = false, outA = false, outB = false, exhA = false, exhB = false;
+      if (S.stage === 1 || S.stage === 4) {
+        inA = aDry; outA = aDry; inB = !aDry; outB = !aDry;
+      } else if (S.stage === 2 || S.stage === 3) {
+        inA = aDry; outA = aDry; inB = !aDry; outB = !aDry;
+        exhA = !aDry; exhB = aDry;
+      } else if (S.stage === 5) {
+        inA = true; inB = true; outA = true; outB = true;
+      } else if (S.stage === 6) {
+        inA = !aDry; outA = !aDry; inB = aDry; outB = aDry;
+      }
+      S.Q[0] = inA; S.Q[1] = inB; S.Q[2] = outA; S.Q[3] = outB; S.Q[4] = exhA; S.Q[5] = exhB;
+    }
+    S.Q[6] = S.sysRun;
+  }
+
+  // Physical valve positions (including AMDEC faults)
+  const phys = {
+    xv01A: S.faults.xv01StuckOpen ? true : S.Q[0],
+    xv01B: S.Q[1],
+    xv03A: S.Q[2],
+    xv03B: S.Q[3],
+    xv04A: (S.faults.xv04StuckClosed && S.activeTower === 'B') ? false : S.Q[4],
+    xv04B: (S.faults.xv04StuckClosed && S.activeTower === 'A') ? false : S.Q[5]
+  };
+  S.ZSO[0] = phys.xv01A; S.ZSO[1] = phys.xv01B; S.ZSO[2] = phys.xv03A;
+  S.ZSO[3] = phys.xv03B; S.ZSO[4] = phys.xv04A; S.ZSO[5] = phys.xv04B;
+
+  // 3. Tower Pressure Dynamics
+  const rateP = Math.min(1, (dt > 0 ? dt : dtReal) * 0.14);
+  const tPa = phys.xv04A ? (phys.xv01A ? 3.2 : 0.15) : (phys.xv01A || phys.xv03A || (!S.faults.ro01Clogged && S.stage === 4 && S.activeTower === 'B')) ? S.pIn : S.pA;
+  const tPb = phys.xv04B ? (phys.xv01B ? 3.2 : 0.15) : (phys.xv01B || phys.xv03B || (!S.faults.ro01Clogged && S.stage === 4 && S.activeTower === 'A')) ? S.pIn : S.pB;
+  S.pA += (tPa - S.pA) * (phys.xv04A ? Math.min(1, rateP * 1.9) : rateP);
+  S.pB += (tPb - S.pB) * (phys.xv04B ? Math.min(1, rateP * 1.9) : rateP);
+
+  // Outlet pressure
+  const activeP = S.activeTower === 'A' ? S.pA : S.pB;
+  const dpLoss = S.faults.xv01StuckOpen ? 0.9 : 0.1;
+  S.pOut = S.sysRun ? Math.max(0, activeP - dpLoss) : Math.max(0, S.pOut - dtReal * 0.5);
+
+  // Orifice RO-01 purge flow
+  const regenRunning = S.sysRun && (S.stage === 3 || S.stage === 4) && !S.faults.ro01Clogged &&
+    ((S.activeTower === 'A' && (phys.xv04B || S.pB < S.pIn - 0.3)) || (S.activeTower === 'B' && (phys.xv04A || S.pA < S.pIn - 0.3)));
+  S.ro01Flow = regenRunning;
+  S.purgeShare = regenRunning ? (S.stage === 3 ? 14.0 : 5.5) : 0.0;
+  if (regenRunning && dt > 0) S.purgeUsedNm3 += dt * 0.032 * (S.purgeShare / 14.0);
+
+  // 4. Silica Gel Saturation & Dew Point Model
+  if (S.sysRun && dt > 0) {
+    // Higher inlet temp & lower pressure => higher moisture load
+    const tempFactor = Math.exp((effTin - 35.0) * 0.062);
+    const pressFactor = 7.2 / Math.max(3.5, S.pIn);
+    const loadRate = 0.21 * tempFactor * pressFactor; // % per sim sec
+    const regenRate = (S.stage === 3 && regenRunning) ? 0.36 : 0;
+
+    if (S.activeTower === 'A') {
+      S.satA = Math.min(100, S.satA + loadRate * dt);
+      if (regenRate > 0 && S.pB < 1.0) S.satB = Math.max(6, S.satB - regenRate * dt);
+    } else {
+      S.satB = Math.min(100, S.satB + loadRate * dt);
+      if (regenRate > 0 && S.pA < 1.0) S.satA = Math.max(6, S.satA - regenRate * dt);
+    }
+  }
+
+  // Dew point AT-01 calculation
+  const curSat = S.activeTower === 'A' ? S.satA : S.satB;
+  let targetDp = -46.0 + (curSat / 100) * 8.5 + Math.max(0, effTin - 35) * 0.85 + Math.max(0, 7.0 - S.pIn) * 2.2;
+  if (curSat > 82) targetDp += (curSat - 82) * 0.75;
+  if (S.faults.at01Drift) targetDp = Math.max(targetDp, -31.5);
+  if (S.faults.ro01Clogged && curSat > 70) targetDp += 8.0;
+  S.dewPoint += (targetDp - S.dewPoint) * Math.min(1, dtReal * 2.2);
+  S.ppmV = calcPpmV(S.dewPoint, S.pOut);
+  S.isoClass = getIsoClass(S.dewPoint);
+
+  // 5. PLC Alarm Evaluation
+  const almRosee = S.dewPoint > -40.0;
+  const almVanne = (S.Q[0] !== S.ZSO[0]) || (S.Q[4] !== S.ZSO[4]) || (S.Q[5] !== S.ZSO[5]);
+  const almPress = !S.I[6] || !S.I[7];
+  const almOrifice = S.faults.ro01Clogged && S.stage === 3;
+  const almEstop = !S.I[2];
+
+  if (almRosee) raiseAlarm('ALM_01', 'ALARME', 'PIW 264 / AT_01', `Point de rosée élevé (${S.dewPoint.toFixed(1)} °C > -40.0 °C — Classe ISO ${S.isoClass})`);
+  else clearAlarmCond('ALM_01');
+  if (almVanne) raiseAlarm('ALM_02', 'ALARME', 'M 1.1 / XV', 'Discordance fin de course vanne pneumatique (XV01/XV04)');
+  else clearAlarmCond('ALM_02');
+  if (almPress) raiseAlarm('ALM_03', 'ALARME', 'I 0.6 / PT_01', 'Basse pression entrée (< 5 bar) ou défaut compresseur Atlas Copco');
+  else clearAlarmCond('ALM_03');
+  if (almOrifice) raiseAlarm('ALM_04', 'AVERT.', 'M 1.3 / RO_01', 'Débit de régénération nul — Colmatage orifice RO-01 suspecté');
+  else clearAlarmCond('ALM_04');
+  if (almEstop) raiseAlarm('ALM_05', 'CRITIQUE', 'I 0.2 / AU', 'Arrêt d\'urgence enclenché — Mise en sécurité vannes');
+  else clearAlarmCond('ALM_05');
+
+  S.Q[7] = (S.cpuMode !== 'STOP') && (almRosee || almVanne || almPress || almEstop);
+
+  // 6. Record Trends every ~0.4s real
+  if (!S._lastTrend || performance.now() - S._lastTrend > 400) {
+    S._lastTrend = performance.now();
+    S.trends.push({ t: S.simClockSec, dp: S.dewPoint, pA: S.pA, pB: S.pB, satA: S.satA, satB: S.satB });
+    if (S.trends.length > 180) S.trends.shift();
+  }
+}
+
+// ============================================================================
+// UI NAVIGATION & COMMANDS
+// ============================================================================
+function setSuiteMode(m) {
+  S.suiteMode = m;
+  const el = document.getElementById('main-area');
+  el.className = 'mode-' + m;
+  ['step7', 'wincc', 'split'].forEach(k => document.getElementById('tab-' + k).classList.toggle('active', k === m));
+  if (S.winccScreen === 'trends') drawTrends();
+}
+function setWinccScreen(scr) {
+  S.winccScreen = scr;
+  document.querySelectorAll('.wincc-screen').forEach(e => e.classList.remove('active'));
+  document.getElementById('wscr-' + scr).classList.add('active');
+  document.querySelectorAll('.wincc-fn').forEach(e => e.classList.remove('active'));
+  document.getElementById('wfn-' + scr).classList.add('active');
+  if (scr === 'trends') setTimeout(drawTrends, 30);
+  if (scr === '3d') setTimeout(draw3DScene, 30);
+}
+function selectS7Node(node) {
+  S.s7Node = node;
+  document.querySelectorAll('#s7-tree .tree-node').forEach(n => n.classList.toggle('selected', n.dataset.node === node));
+  const titles = {
+    OB1: 'OB1 — Cycle Principal (Appels FC1, FC2)',
+    FC1: 'FC1 — Séquenceur Automatique 6 Étapes (M0.1..M3.1)',
+    FC2: 'FC2 — Commande des Électrovannes XV01/XV03/XV04 & Voyants',
+    symbols: 'Editeur de mnémoniques — am\\SIMATIC 400(1)\\CPU 416-2 DP',
+    vat: 'VAT_1 — Table des Variables (Visualisation & Forçage)',
+    hw: 'HW Config — SIMATIC 400(1) / Tableau 4.1 (PS 307 10A, CPU, DI16, DO32, C 443-1)',
+    netpro: 'NetPro — Liaison STEP 7 ↔ WinCC (MPI=2 ↔ MPI=3)',
+    grafcet: 'GRAFCET 6 Étapes — Sécheur d\'air Silicair'
+  };
+  document.getElementById('s7-editor-header').textContent = titles[node] || node;
+  document.getElementById('s7-win-title').textContent = `SIMATIC Manager — [am -- C:\\Program Files\\Siemens\\Step7\\s7proj\\am \\ CPU 416-2 DP \\ ${node}]`;
+  renderS7View(true);
+}
+function setLang(l) {
+  S.lang = l;
+  ['LAD', 'STL', 'SCL'].forEach(k => document.getElementById('lang-' + k.toLowerCase()).classList.toggle('active', k === l));
+  if (!['OB1', 'FC1', 'FC2', 'FC3'].includes(S.s7Node)) selectS7Node('FC1');
+  else renderS7View(true);
+}
+function toggleMonitor() {
+  S.monitorOn = !S.monitorOn;
+  const b = document.getElementById('btn-monitor');
+  b.classList.toggle('monitor-on', S.monitorOn);
+  b.textContent = S.monitorOn ? '👓 Visualiser (ON)' : '👓 Visualiser (OFF)';
+  document.getElementById('sb-mon').textContent = S.monitorOn ? 'Visualisation: ON' : 'Visualisation: OFF';
+  renderS7View(true);
+}
+function togglePause() {
+  S.paused = !S.paused;
+  const b = document.getElementById('btn-play');
+  b.textContent = S.paused ? '▶ Reprendre' : '⏸ Pause';
+  b.classList.toggle('green', !S.paused);
+}
+function setSpeed(v) { S.speed = Number(v); }
+function stepStage(dir) {
+  S.stageTimer = 0;
+  S.stage += dir;
+  if (S.stage > 6) { S.stage = 1; S.activeTower = S.activeTower === 'A' ? 'B' : 'A'; }
+  if (S.stage < 1) { S.stage = 6; S.activeTower = S.activeTower === 'A' ? 'B' : 'A'; }
+}
+function jumpStage(st) { S.stage = st; S.stageTimer = 0; }
+function swapTowersNow() { S.activeTower = S.activeTower === 'A' ? 'B' : 'A'; S.stage = 1; S.stageTimer = 0; }
+function togglePlcsim() {
+  document.getElementById('plcsim-win').classList.toggle('open');
+  document.getElementById('btn-plcsim').classList.toggle('active');
+}
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  else document.exitFullscreen?.();
+}
+function showS7Toast(msg) {
+  const t = document.getElementById('s7-toast');
+  t.textContent = msg;
+  clearTimeout(S._toastT);
+  S._toastT = setTimeout(() => t.textContent = '', 3500);
+}
+function compileProject() { showS7Toast('✔ Compilation réussie : OB1, FC1, FC2, FC3, DB1 (0 erreurs, 0 avert.)'); }
+function downloadToPlc() { showS7Toast('⬇ Programme chargé dans S7-PLCSIM (CPU 314C-2 DP) avec succès !'); }
+
+// Operator & PLCSIM Commands
+function cmdStart() { S.I[0] = true; S.I[1] = false; S.sysRun = true; if (S.cpuMode === 'STOP') setCpuMode('RUN-P'); }
+function cmdStop() { S.I[1] = true; S.I[0] = false; S.sysRun = false; }
+function cmdEstop() { S.I[2] = !S.I[2]; }
+function toggleAutoManu() { S.I[4] = !S.I[4]; }
+function toggleEcoMode() { S.I[5] = !S.I[5]; }
+function setCpuMode(mode) {
+  S.cpuMode = mode;
+  document.querySelectorAll('input[name="cpumode"]').forEach(r => r.checked = (r.value === mode));
+  showS7Toast('CPU 314C-2 DP commutée en mode ' + mode);
+}
+function cpuMres() {
+  S.stage = 1; S.stageTimer = 0; S.activeTower = 'A'; S.satA = 20; S.satB = 78;
+  S.pA = 7.2; S.pB = 7.2; resetAllFaults();
+  showS7Toast('MRES : Effacement général mémoire CPU effectué.');
+}
+function ackAllAlarms() {
+  S.I[3] = true; setTimeout(() => S.I[3] = false, 400);
+  S.alarms.forEach(a => {
+    if (a.state === 'CAME') a.state = 'CAME_ACK';
+    if (a.state === 'GONE') a.state = 'GONE_ACK';
+  });
+}
+function ackOneAlarm(seq) {
+  const a = S.alarms.find(x => x.seq === seq);
+  if (!a) return;
+  if (a.state === 'CAME') a.state = 'CAME_ACK';
+  if (a.state === 'GONE') a.state = 'GONE_ACK';
+}
+function clearGoneAlarms() { S.alarms = S.alarms.filter(a => a.state === 'CAME' || a.state === 'CAME_ACK'); }
+
+// Environment & Scenarios
+function updateEnvSliders() {
+  S.env.tIn = parseFloat(document.getElementById('sl-tin').value);
+  S.env.tAmb = parseFloat(document.getElementById('sl-tamb').value);
+  S.env.pIn = parseFloat(document.getElementById('sl-pin').value);
+  S.faults.hotInlet = false;
+}
+function setEnvPreset(p) {
+  S.faults.hotInlet = false;
+  if (p === 'doc') { S.env = { tIn: 35.0, tAmb: 25.0, pIn: 7.2 }; }
+  if (p === 'iso') { S.env = { tIn: 35.0, tAmb: 25.0, pIn: 7.0 }; }
+  if (p === 'hot') { S.env = { tIn: 48.0, tAmb: 38.0, pIn: 6.5 }; }
+  document.getElementById('sl-tin').value = S.env.tIn;
+  document.getElementById('sl-tamb').value = S.env.tAmb;
+  document.getElementById('sl-pin').value = S.env.pIn;
+}
+function captureScenario() {
+  const effTin = S.faults.hotInlet ? 48.0 : S.env.tIn;
+  const label = S.faults.ro01Clogged ? 'Défaut RO-01 colmaté' :
+    S.faults.hotInlet || effTin > 42 ? 'Air entrée chaud' :
+    Math.abs(S.env.pIn - 7.0) < 0.05 ? 'Référence ISO 7183' : 'Nominal Silicair';
+  S.scenarios.push({
+    n: S.scenarios.length + 1, label,
+    pIn: S.pIn.toFixed(1), tIn: effTin.toFixed(1), tAmb: S.env.tAmb.toFixed(1),
+    dp: S.dewPoint.toFixed(1), ppm: S.ppmV.toFixed(1), cls: S.isoClass,
+    ok: S.dewPoint <= -40.0
+  });
+  renderScenarios();
+}
+function renderScenarios() {
+  const tb = document.getElementById('scenario-tbody');
+  tb.innerHTML = S.scenarios.map(s => `
+    <tr>
+      <td class="mono">${s.n}</td><td>${s.label}</td><td class="mono">${s.pIn}</td>
+      <td class="mono">${s.tIn}</td><td class="mono">${s.tAmb}</td>
+      <td class="mono" style="color:${s.ok?'#63e6be':'#ff8787'};font-weight:700">${s.dp} °C</td>
+      <td class="mono">${s.ppm}</td><td class="mono">Classe ${s.cls}</td>
+      <td><span class="chip ${s.ok?'chip-ok':'chip-err'}">${s.ok?'Conforme ≤ -40°C':'Hors limite'}</span></td>
+    </tr>`).join('');
+}
+function copyScenarios() {
+  let md = '| # | Scénario | P_in (bar) | T_in (°C) | T_amb (°C) | AT-01 (°C) | ppm(v) | Classe ISO | Conformité |\n|---|---|---|---|---|---|---|---|---|\n';
+  S.scenarios.forEach(s => md += `| ${s.n} | ${s.label} | ${s.pIn} | ${s.tIn} | ${s.tAmb} | ${s.dp} | ${s.ppm} | Classe ${s.cls} | ${s.ok?'Conforme':'Hors limite'} |\n`);
+  navigator.clipboard?.writeText(md);
+  showS7Toast('📋 Tableau Markdown copié pour le mémoire !');
+}
+function updateTimers() {
+  for (let i = 1; i <= 5; i++) {
+    const v = parseInt(document.getElementById('in-t' + i).value, 10);
+    if (!isNaN(v) && v >= 1) S.timers[i] = v;
+  }
+  const tot = S.timers[1] + S.timers[2] + S.timers[3] + S.timers[4] + S.timers[5];
+  document.getElementById('p-total-cycle').textContent = `${tot} s (${(tot/60).toFixed(1)} min)`;
+}
+function toggleFault(key) {
+  S.faults[key] = !S.faults[key];
+  renderFaultGrid();
+}
+function resetAllFaults() {
+  Object.keys(S.faults).forEach(k => S.faults[k] = false);
+  S.I[2] = true; S.I[6] = true;
+  renderFaultGrid();
+}
+
+// ============================================================================
+// STEP 7 LADDER / STL / SCL / DB / VAT / HW / GRAFCET RENDERING
+// ============================================================================
+function wireCls(cond) {
+  if (!S.monitorOn) return 'lad-wire';
+  return cond ? 'lad-wire live-on' : 'lad-wire live-off';
+}
+function drawContact(x, y, addr, tag, val, nc = false, clickAction = '') {
+  const on = nc ? !val : val;
+  const col = !S.monitorOn ? '#222' : (on ? '#00a800' : '#2266cc');
+  const txtVal = S.monitorOn ? (val ? '1' : '0') : '';
+  return `<g class="lad-sym" ${clickAction ? `onclick="${clickAction}"` : ''}>
+    <rect class="hit" x="${x-26}" y="${y-26}" width="52" height="50" fill="transparent"/>
+    <text x="${x}" y="${y-16}" class="lad-addr">${addr}</text>
+    <line x1="${x-26}" y1="${y}" x2="${x-8}" y2="${y}" stroke="${col}" stroke-width="2"/>
+    <line x1="${x-8}" y1="${y-10}" x2="${x-8}" y2="${y+10}" stroke="${col}" stroke-width="2.2"/>
+    <line x1="${x+8}" y1="${y-10}" x2="${x+8}" y2="${y+10}" stroke="${col}" stroke-width="2.2"/>
+    ${nc ? `<line x1="${x-6}" y1="${y+8}" x2="${x+6}" y2="${y-8}" stroke="${col}" stroke-width="2"/>` : ''}
+    <line x1="${x+8}" y1="${y}" x2="${x+26}" y2="${y}" stroke="${col}" stroke-width="2"/>
+    <text x="${x}" y="${y+20}" class="lad-tag">${tag}</text>
+    ${txtVal ? `<text x="${x}" y="${y+4}" class="lad-val" fill="${col}">${txtVal}</text>` : ''}
+  </g>`;
+}
+function drawCoil(x, y, addr, tag, val, mode = '') {
+  const col = !S.monitorOn ? '#222' : (val ? '#00a800' : '#2266cc');
+  return `<g class="lad-sym">
+    <text x="${x}" y="${y-16}" class="lad-addr">${addr}</text>
+    <line x1="${x-28}" y1="${y}" x2="${x-12}" y2="${y}" stroke="${col}" stroke-width="2"/>
+    <path d="M ${x-8} ${y-10} A 11 11 0 0 0 ${x-8} ${y+10}" fill="none" stroke="${col}" stroke-width="2.2"/>
+    <path d="M ${x+8} ${y-10} A 11 11 0 0 1 ${x+8} ${y+10}" fill="none" stroke="${col}" stroke-width="2.2"/>
+    <text x="${x}" y="${y+4}" class="lad-val" fill="${col}">${mode || (S.monitorOn ? (val?'1':'0') : '')}</text>
+    <line x1="${x+12}" y1="${y}" x2="${x+26}" y2="${y}" stroke="${col}" stroke-width="2"/>
+    <text x="${x}" y="${y+20}" class="lad-tag">${tag}</text>
+  </g>`;
+}
+function drawTimerBox(x, y, tName, preset, elapsed, active) {
+  const col = !S.monitorOn ? '#222' : (active ? '#00a800' : '#2266cc');
+  const rem = Math.max(0, preset - elapsed).toFixed(0);
+  return `<g>
+    <rect x="${x}" y="${y-22}" width="92" height="58" fill="${S.monitorOn && active ? '#ebfbee' : '#f8f9fa'}" stroke="${col}" stroke-width="2"/>
+    <text x="${x+46}" y="${y-9}" class="lad-addr">${tName} (S_ODT)</text>
+    <line x1="${x}" y1="${y-4}" x2="${x+92}" y2="${y-4}" stroke="${col}" stroke-width="1"/>
+    <text x="${x+6}" y="${y+10}" font-size="9.5" font-family="Consolas">S</text>
+    <text x="${x+6}" y="${y+25}" font-size="9.5" font-family="Consolas">TV: S5T#${preset}s</text>
+    <text x="${x+86}" y="${y+10}" font-size="9.5" font-family="Consolas" text-anchor="end">Q</text>
+    <text x="${x+86}" y="${y+28}" font-size="9.5" font-family="Consolas" font-weight="700" fill="${col}" text-anchor="end">${S.monitorOn ? (active ? rem+'s' : 'OFF') : ''}</text>
+  </g>`;
+}
+
+function renderLAD() {
+  const railCls = S.monitorOn && S.cpuMode !== 'STOP' ? 'lad-rail live' : 'lad-rail';
+  const aDry = S.activeTower === 'A';
+  const e = st => S.sysRun && S.stage === st;
+
+  if (S.s7Node === 'OB1') {
+    const runCond = S.I[0] && !S.I[1] && S.I[2] && S.I[6] && S.I[7];
+    return `
+      <div class="lad-net">
+        <div class="lad-net-hdr"><span class="lad-net-title">Réseau 1 : Autorisation Marche &amp; Chaîne de Sécurité</span><span class="lad-net-comment">// Cliquer un contact pour tester</span></div>
+        <div class="lad-canvas-wrap"><svg class="lad-svg" width="600" height="82">
+          <line x1="14" y1="6" x2="14" y2="76" class="${railCls}"/>
+          <line x1="14" y1="40" x2="44" y2="40" class="${wireCls(true)}"/>
+          ${drawContact(70, 40, 'I 0.0', 'BP_MARCHE', S.I[0], false, 'toggleI(0)')}
+          <line x1="96" y1="40" x2="124" y2="40" class="${wireCls(S.I[0])}"/>
+          ${drawContact(150, 40, 'I 0.1', 'BP_ARRET', S.I[1], true, 'toggleI(1)')}
+          <line x1="176" y1="40" x2="204" y2="40" class="${wireCls(S.I[0] && !S.I[1])}"/>
+          ${drawContact(230, 40, 'I 0.2', 'AU_URG', S.I[2], false, 'toggleI(2)')}
+          <line x1="256" y1="40" x2="284" y2="40" class="${wireCls(S.I[0] && !S.I[1] && S.I[2])}"/>
+          ${drawContact(310, 40, 'I 0.6', 'COMP_RUN', S.I[6], false, 'toggleI(6)')}
+          <line x1="336" y1="40" x2="364" y2="40" class="${wireCls(S.I[0] && !S.I[1] && S.I[2] && S.I[6])}"/>
+          ${drawContact(390, 40, 'I 0.7', 'PRESS_OK', S.I[7], false, '')}
+          <line x1="416" y1="40" x2="500" y2="40" class="${wireCls(runCond)}"/>
+          ${drawCoil(528, 40, 'M 0.0', 'SYS_RUN', S.sysRun)}
+        </svg></div>
+      </div>
+      <div class="lad-net">
+        <div class="lad-net-hdr"><span class="lad-net-title">Réseau 2 : Appels Blocs Fonctions (FC1, FC2, FC3)</span><span class="lad-net-comment">// Exécution cyclique OB1</span></div>
+        <div class="lad-canvas-wrap"><svg class="lad-svg" width="600" height="92">
+          <line x1="14" y1="6" x2="14" y2="86" class="${railCls}"/>
+          <line x1="14" y1="45" x2="60" y2="45" class="${wireCls(true)}"/>
+          <g class="lad-sym" onclick="selectS7Node('FC1')">
+            <rect x="60" y="16" width="120" height="58" fill="${S.monitorOn?'#ebfbee':'#f8f9fa'}" stroke="${S.monitorOn?'#00a800':'#333'}" stroke-width="2"/>
+            <text x="120" y="34" class="lad-addr">CALL FC 1</text>
+            <text x="120" y="50" class="lad-tag">GRAFCET_CYCLE</text>
+            <text x="120" y="65" class="lad-val" fill="#00a800">EN=1 • E${S.stage}</text>
+          </g>
+          <line x1="180" y1="45" x2="220" y2="45" class="${wireCls(true)}"/>
+          <g class="lad-sym" onclick="selectS7Node('FC2')">
+            <rect x="220" y="16" width="125" height="58" fill="${S.monitorOn?'#ebfbee':'#f8f9fa'}" stroke="${S.monitorOn?'#00a800':'#333'}" stroke-width="2"/>
+            <text x="282" y="34" class="lad-addr">CALL FC 2</text>
+            <text x="282" y="50" class="lad-tag">SORTIES_XV01_04</text>
+            <text x="282" y="65" class="lad-val" fill="#00a800">EN=1 • QB0</text>
+          </g>
+          <line x1="345" y1="45" x2="385" y2="45" class="${wireCls(true)}"/>
+          <g class="lad-sym" onclick="selectS7Node('FC3')">
+            <rect x="385" y="16" width="135" height="58" fill="${S.monitorOn?'#ebfbee':'#f8f9fa'}" stroke="${S.monitorOn?'#00a800':'#333'}" stroke-width="2"/>
+            <text x="452" y="34" class="lad-addr">CALL FC 3</text>
+            <text x="452" y="50" class="lad-tag">SCALE_FC105_4_20mA</text>
+            <text x="452" y="65" class="lad-val" fill="#00a800">AT01=${S.dewPoint.toFixed(1)}°C</text>
+          </g>
+        </svg></div>
+      </div>`;
+  }
+
+  if (S.s7Node === 'FC1') {
+    const nets = [
+      { n: 1, st: 1, title: 'Étape 1 : Initialisation / Stabilisation', m: 'M 0.1', tag: 'E1_INIT', t: 'T 1', pre: S.timers[1], next: 'M 0.2', ntag: 'E2_DEPRESS' },
+      { n: 2, st: 2, title: 'Étape 2 : Dépressurisation Tour (XV04 Ouverte)', m: 'M 0.2', tag: 'E2_DEPRESS', t: 'T 2', pre: S.timers[2], next: 'M 0.3', ntag: 'E3_REGEN' },
+      { n: 3, st: 3, title: 'Étape 3 : Régénération / Purge Air Sec via RO-01', m: 'M 0.3', tag: 'E3_REGEN', t: 'T 3', pre: S.timers[3], next: 'M 0.4', ntag: 'E4_REPRESS' },
+      { n: 4, st: 4, title: 'Étape 4 : Repressurisation Lente Sans Choc', m: 'M 0.4', tag: 'E4_REPRESS', t: 'T 4', pre: S.timers[4], next: 'M 0.5', ntag: 'E5_EQUIL' },
+      { n: 5, st: 5, title: 'Étape 5 : Équilibrage & Commutation Tours A ↔ B', m: 'M 0.5', tag: 'E5_EQUIL', t: 'T 5', pre: S.timers[5], next: 'M 0.6', ntag: 'E6_INVERT' }
+    ];
+    return nets.map(net => {
+      const act = e(net.st);
+      const elap = act ? S.stageTimer : 0;
+      return `<div class="lad-net">
+        <div class="lad-net-hdr">
+          <span class="lad-net-title">Réseau ${net.n} : ${net.title}</span>
+          <button class="s7-tb-btn" style="height:20px;border:1px solid #999;" onclick="jumpStage(${net.st})">▶ Activer E${net.st}</button>
+        </div>
+        <div class="lad-canvas-wrap"><svg class="lad-svg" width="580" height="84">
+          <line x1="14" y1="6" x2="14" y2="78" class="${railCls}"/>
+          <line x1="14" y1="42" x2="48" y2="42" class="${wireCls(true)}"/>
+          ${drawContact(74, 42, 'M 0.0', 'SYS_RUN', S.sysRun)}
+          <line x1="100" y1="42" x2="132" y2="42" class="${wireCls(S.sysRun)}"/>
+          ${drawContact(158, 42, net.m, net.tag, act, false, `jumpStage(${net.st})`)}
+          <line x1="184" y1="42" x2="230" y2="42" class="${wireCls(act)}"/>
+          ${drawTimerBox(230, 38, net.t, net.pre, elap, act)}
+          <line x1="322" y1="42" x2="465" y2="42" class="${wireCls(act && elap >= net.pre - 0.5)}"/>
+          ${drawCoil(492, 42, net.next, net.ntag, e(net.st + 1), 'S')}
+        </svg></div>
+      </div>`;
+    }).join('');
+  }
+
+  if (S.s7Node === 'FC2') {
+    const rows = [
+      { n: 1, title: 'Commande Électrovanne Admission Tour A (XV01A)', q: 'Q 0.0', qtag: 'XV01A', qv: S.Q[0], c1a: 'M 0.7', c1t: 'TOUR_B_ACT', c1v: !aDry, c1nc: true, c2a: 'M 0.5', c2t: 'E5_EQUIL', c2v: e(5) },
+      { n: 2, title: 'Commande Électrovanne Admission Tour B (XV01B)', q: 'Q 0.1', qtag: 'XV01B', qv: S.Q[1], c1a: 'M 0.7', c1t: 'TOUR_B_ACT', c1v: !aDry, c1nc: false, c2a: 'M 0.5', c2t: 'E5_EQUIL', c2v: e(5) },
+      { n: 3, title: 'Commande Électrovanne Sortie Air Sec Tour A (XV03A)', q: 'Q 0.2', qtag: 'XV03A', qv: S.Q[2], c1a: 'M 0.7', c1t: 'TOUR_B_ACT', c1v: !aDry, c1nc: true, c2a: 'M 0.5', c2t: 'E5_EQUIL', c2v: e(5) },
+      { n: 4, title: 'Commande Électrovanne Sortie Air Sec Tour B (XV03B)', q: 'Q 0.3', qtag: 'XV03B', qv: S.Q[3], c1a: 'M 0.7', c1t: 'TOUR_B_ACT', c1v: !aDry, c1nc: false, c2a: 'M 0.5', c2t: 'E5_EQUIL', c2v: e(5) },
+      { n: 5, title: 'Commande Purge / Échappement Tour A (XV04A — E2 ou E3)', q: 'Q 0.4', qtag: 'XV04A', qv: S.Q[4], c1a: 'M 0.7', c1t: 'TOUR_B_ACT', c1v: !aDry, c1nc: false, c2a: 'M 0.2|3', c2t: 'DEPR/REG', c2v: e(2) || e(3) },
+      { n: 6, title: 'Commande Purge / Échappement Tour B (XV04B — E2 ou E3)', q: 'Q 0.5', qtag: 'XV04B', qv: S.Q[5], c1a: 'M 0.7', c1t: 'TOUR_B_ACT', c1v: !aDry, c1nc: true, c2a: 'M 0.2|3', c2t: 'DEPR/REG', c2v: e(2) || e(3) }
+    ];
+    return rows.map(r => {
+      const b1 = r.c1nc ? !r.c1v : r.c1v;
+      const isPurge = r.n >= 5;
+      return `<div class="lad-net">
+        <div class="lad-net-hdr"><span class="lad-net-title">Réseau ${r.n} : ${r.title}</span><span class="lad-net-comment">${r.qv ? 'OUVERTE (24V DC)' : 'FERMÉE (0V)'}</span></div>
+        <div class="lad-canvas-wrap"><svg class="lad-svg" width="580" height="84">
+          <line x1="14" y1="6" x2="14" y2="78" class="${railCls}"/>
+          <line x1="14" y1="36" x2="48" y2="36" class="${wireCls(true)}"/>
+          ${drawContact(74, 36, 'M 0.0', 'SYS_RUN', S.sysRun)}
+          <line x1="100" y1="36" x2="140" y2="36" class="${wireCls(S.sysRun)}"/>
+          ${drawContact(166, 36, r.c1a, r.c1t, r.c1v, r.c1nc)}
+          ${isPurge ? `
+            <line x1="192" y1="36" x2="232" y2="36" class="${wireCls(S.sysRun && b1)}"/>
+            ${drawContact(258, 36, r.c2a, r.c2t, r.c2v)}
+            <line x1="284" y1="36" x2="465" y2="36" class="${wireCls(r.qv)}"/>
+          ` : `
+            <path d="M 122 36 L 122 68 L 140 68" class="${wireCls(S.sysRun)}"/>
+            ${drawContact(166, 68, r.c2a, r.c2t, r.c2v)}
+            <path d="M 192 68 L 214 68 L 214 36" class="${wireCls(S.sysRun && r.c2v)}"/>
+            <line x1="192" y1="36" x2="465" y2="36" class="${wireCls(r.qv)}"/>
+          `}
+          ${drawCoil(492, 36, r.q, r.qtag, r.qv)}
+        </svg></div>
+      </div>`;
+    }).join('');
+  }
+
+  // FC3 Analog Scaling FC105
+  const analogs = [
+    { n: 1, name: 'PT-01 Pression Entrée', piw: 'PIW 256', raw: toPIW(S.pIn, 0, 10), lo: '0.0', hi: '10.0', out: 'DB1.DBD0', val: S.pIn.toFixed(2) + ' bar', ma: toMA(S.pIn, 0, 10) },
+    { n: 2, name: 'PT-02 Pression Sortie', piw: 'PIW 258', raw: toPIW(S.pOut, 0, 10), lo: '0.0', hi: '10.0', out: 'DB1.DBD4', val: S.pOut.toFixed(2) + ' bar', ma: toMA(S.pOut, 0, 10) },
+    { n: 3, name: 'AT-01 Point de Rosée (ISO 8573-3)', piw: 'PIW 264', raw: toPIW(S.dewPoint, -80, 20), lo: '-80.0', hi: '20.0', out: 'DB1.DBD16', val: S.dewPoint.toFixed(1) + ' °C', ma: toMA(S.dewPoint, -80, 20) }
+  ];
+  return analogs.map(a => `<div class="lad-net">
+    <div class="lad-net-hdr"><span class="lad-net-title">Réseau ${a.n} : Mise à l'échelle FC105 SCALE — ${a.name}</span><span class="lad-net-comment">${a.ma} mA → ${a.raw} pts</span></div>
+    <div class="lad-canvas-wrap"><svg class="lad-svg" width="580" height="106">
+      <line x1="14" y1="6" x2="14" y2="100" class="${railCls}"/>
+      <line x1="14" y1="30" x2="130" y2="30" class="${wireCls(true)}"/>
+      <rect x="130" y="12" width="210" height="84" fill="${S.monitorOn?'#ebfbee':'#f8f9fa'}" stroke="${S.monitorOn?'#00a800':'#333'}" stroke-width="2"/>
+      <text x="235" y="27" class="lad-addr">FC 105 "SCALE"</text>
+      <line x1="130" y1="33" x2="340" y2="33" stroke="#888"/>
+      <text x="136" y="47" font-size="10" font-family="Consolas">IN:  ${a.piw} (${a.raw})</text>
+      <text x="136" y="61" font-size="10" font-family="Consolas">HI_LIM: ${a.hi}</text>
+      <text x="136" y="75" font-size="10" font-family="Consolas">LO_LIM: ${a.lo}</text>
+      <text x="136" y="89" font-size="10" font-family="Consolas">BIPOLAR: FALSE</text>
+      <line x1="340" y1="54" x2="430" y2="54" class="${wireCls(true)}"/>
+      <text x="436" y="50" class="lad-addr" style="text-anchor:start">${a.out}</text>
+      <text x="436" y="66" font-size="11.5" font-family="Consolas" font-weight="700" fill="#0b5e1c">${a.val}</text>
+    </svg></div>
+  </div>`).join('');
+}
+
+function renderSTL() {
+  const lines = [
+    { c: '// === ' + S.s7Node + ' — Vue LIST (STL) SIEMENS S7-300 ===', rlo: null },
+    { c: '      A     I 0.0          // BP_MARCHE', rlo: S.I[0] },
+    { c: '      AN    I 0.1          // BP_ARRET', rlo: !S.I[1] },
+    { c: '      A     I 0.2          // AU_URGENCE (NF)', rlo: S.I[2] },
+    { c: '      A     I 0.6          // COMP_RUN (Atlas Copco)', rlo: S.I[6] },
+    { c: '      A     I 0.7          // PRESS_OK (> 5 bar)', rlo: S.I[7] },
+    { c: '      =     M 0.0          // SYS_RUN', rlo: S.sysRun },
+    { c: '      A     M 0.2          // E2_DEPRESS (15s)', rlo: S.stage === 2 },
+    { c: '      L     S5T#' + S.timers[2] + 'S', rlo: S.stage === 2 },
+    { c: '      SD    T 2            // Tempo Dépressurisation', rlo: S.stage === 2 },
+    { c: '      A     M 0.3          // E3_REGEN (210s)', rlo: S.stage === 3 },
+    { c: '      L     S5T#' + S.timers[3] + 'S', rlo: S.stage === 3 },
+    { c: '      SD    T 3            // Tempo Régénération RO-01', rlo: S.stage === 3 },
+    { c: '      A     M 0.0          // Sortie XV01A', rlo: S.sysRun },
+    { c: '      AN    M 0.7          // Tour A Active', rlo: S.activeTower === 'A' },
+    { c: '      O     M 0.5          // ou Équilibrage E5', rlo: S.stage === 5 },
+    { c: '      =     Q 0.0          // XV01A', rlo: S.Q[0] },
+    { c: '      =     Q 0.2          // XV03A', rlo: S.Q[2] },
+    { c: '      A     M 0.0          // Purge Tour B (XV04B)', rlo: S.sysRun },
+    { c: '      AN    M 0.7', rlo: S.activeTower === 'A' },
+    { c: '      A(    M 0.2  O  M 0.3 )', rlo: S.stage === 2 || S.stage === 3 },
+    { c: '      =     Q 0.5          // XV04B', rlo: S.Q[5] },
+    { c: '      L     DB1.DBD16      // AT-01 Point de Rosée (' + S.dewPoint.toFixed(1) + ' °C)', rlo: S.dewPoint > -40 },
+    { c: '      L     -40.0', rlo: null },
+    { c: '      >R                   // Dépassement Classe 2 ISO 8573-1', rlo: S.dewPoint > -40 },
+    { c: '      =     Q 0.7          // H_ALARME', rlo: S.Q[7] }
+  ];
+  return `<div class="code-view">${lines.map(l => `
+    <div class="st-line ${S.monitorOn && l.rlo ? 'active-line' : ''}">
+      <span>${l.c.replace(/(\/\/.*)/g, '<span class="cm">$1</span>')}</span>
+      ${S.monitorOn && l.rlo !== null ? `<span class="rlo-badge ${l.rlo ? 'rlo-1' : 'rlo-0'}">RLO=${l.rlo ? 1 : 0}</span>` : ''}
+    </div>`).join('')}</div>`;
+}
+
+function renderSCL() {
+  return `<div class="code-view"><span class="cm">// ============================================================
+// FUNCTION FC1_SILICAIR_CYCLE : Structured Text (SCL / IEC 61131-3)
+// Compatible SIMATIC STEP 7 / TIA Portal / OpenPLC Editor
+// ============================================================</span>
+<span class="kw">FUNCTION</span> "FC1_GRAFCET" : VOID
+<span class="kw">BEGIN</span>
+  <span class="cm">// 1. Chaîne de sécurité &amp; démarrage</span>
+  "SYS_RUN" := "BP_MARCHE" <span class="kw">AND NOT</span> "BP_ARRET" <span class="kw">AND</span> "AU_URGENCE"
+               <span class="kw">AND</span> "COMP_RUN" <span class="kw">AND</span> "PRESS_OK";  <span class="cm">// Actuel: ${S.sysRun}</span>
+
+  <span class="cm">// 2. Séquenceur 6 étapes (Tour Active = ${S.activeTower}, Étape = E${S.stage}, t = ${S.stageTimer.toFixed(1)}s)</span>
+  <span class="kw">IF</span> "SYS_RUN" <span class="kw">AND</span> "SEL_AUTO" <span class="kw">THEN</span>
+    <span class="kw">CASE</span> "DB1".Etape_Actuelle <span class="kw">OF</span>
+      1: <span class="cm">// Initialisation (${S.timers[1]}s)</span>
+         <span class="kw">IF</span> "T1_Done" <span class="kw">THEN</span> "DB1".Etape_Actuelle := 2; <span class="kw">END_IF</span>;
+      2: <span class="cm">// Dépressurisation Tour en régénération (${S.timers[2]}s)</span>
+         <span class="kw">IF</span> "T2_Done" <span class="kw">THEN</span> "DB1".Etape_Actuelle := 3; <span class="kw">END_IF</span>;
+      3: <span class="cm">// Régénération / Purge via Orifice RO-01 (${S.timers[3]}s)</span>
+         <span class="kw">IF</span> "T3_Done" <span class="kw">THEN</span> "DB1".Etape_Actuelle := 4; <span class="kw">END_IF</span>;
+      4: <span class="cm">// Repressurisation lente (${S.timers[4]}s) + Option Mode Éco AT-01</span>
+         <span class="kw">IF</span> "T4_Done" <span class="kw">AND</span> (<span class="kw">NOT</span> "SEL_ECO" <span class="kw">OR</span> "DB1".AT01_Rosee &gt; -42.0) <span class="kw">THEN</span>
+           "DB1".Etape_Actuelle := 5;
+         <span class="kw">END_IF</span>;
+      5: <span class="cm">// Équilibrage sans à-coup (${S.timers[5]}s)</span>
+         <span class="kw">IF</span> "T5_Done" <span class="kw">THEN</span> "DB1".Etape_Actuelle := 6; <span class="kw">END_IF</span>;
+      6: <span class="cm">// Inversion des rôles Tour A &lt;-&gt; Tour B</span>
+         "TOUR_B_ACT" := <span class="kw">NOT</span> "TOUR_B_ACT";
+         "DB1".Etape_Actuelle := 1;
+    <span class="kw">END_CASE</span>;
+  <span class="kw">END_IF</span>;
+
+  <span class="cm">// 3. Alarme Point de Rosée ISO 8573-1 Classe 2 (-40.0 °C)</span>
+  "ALM_ROSEE" := ("DB1".AT01_Rosee &gt; -40.0);  <span class="cm">// AT-01 = ${S.dewPoint.toFixed(1)} °C</span>
+  "H_ALARME"  := "ALM_ROSEE" <span class="kw">OR</span> "ALM_VANNE" <span class="kw">OR</span> "ALM_PRESS";
+<span class="kw">END_FUNCTION</span>;</div>`;
+}
+
+function renderDB1() {
+  const rows = [
+    ['0.0', 'PT01_Pression_Entree', 'REAL', '7.2', S.pIn.toFixed(2) + ' bar', 'Pression entrée sécheur (PIW256)'],
+    ['4.0', 'PT02_Pression_Sortie', 'REAL', '7.1', S.pOut.toFixed(2) + ' bar', 'Pression air sec sortie (PIW258)'],
+    ['8.0', 'PTA_Pression_TourA', 'REAL', '7.2', S.pA.toFixed(2) + ' bar', 'Pression interne Tour A (PIW260)'],
+    ['12.0', 'PTB_Pression_TourB', 'REAL', '7.2', S.pB.toFixed(2) + ' bar', 'Pression interne Tour B (PIW262)'],
+    ['16.0', 'AT01_Point_Rosee', 'REAL', '-40.0', S.dewPoint.toFixed(1) + ' °C', 'Point de rosée ISO 8573-3 (PIW264)'],
+    ['20.0', 'AT01_Humidite_PPMv', 'REAL', '14.0', S.ppmV.toFixed(1) + ' ppm(v)', 'Concentration vapeur d\'eau'],
+    ['24.0', 'ISO8573_Classe', 'INT', '2', 'Classe ' + S.isoClass, 'Classe humidité ISO 8573-1:2010'],
+    ['26.0', 'Etape_GRAFCET', 'INT', '1', 'E' + S.stage, 'Étape active du cycle (1..6)'],
+    ['28.0', 'Timer_Ecoule', 'REAL', '0.0', S.stageTimer.toFixed(1) + ' s', 'Temps écoulé dans l\'étape active'],
+    ['32.0', 'Saturation_Gel_A', 'REAL', '20.0', S.satA.toFixed(1) + ' %', 'Taux saturation silice Tour A'],
+    ['36.0', 'Saturation_Gel_B', 'REAL', '75.0', S.satB.toFixed(1) + ' %', 'Taux saturation silice Tour B'],
+    ['40.0', 'Purge_RO01_Pourcent', 'REAL', '14.0', S.purgeShare.toFixed(1) + ' %', 'Part débit air sec de régénération']
+  ];
+  return `<table class="s7-table">
+    <thead><tr><th>Adresse</th><th>Nom</th><th>Type</th><th>Val. Init.</th><th>Valeur Actuelle (En ligne)</th><th>Commentaire</th></tr></thead>
+    <tbody>${rows.map(r => `<tr><td class="mono">${r[0]}</td><td class="mono"><b>${r[1]}</b></td><td class="mono">${r[2]}</td><td class="mono">${r[3]}</td><td class="mono val-true">${r[4]}</td><td>${r[5]}</td></tr>`).join('')}</tbody>
+  </table>`;
+}
+
+function getChap4Bits() {
+  const aDry = S.activeTower === 'A';
+  const r = S.sysRun;
+  return {
+    'M 3.0': r,
+    'M 3.1': !r,
+    'M 1.2': r && aDry,
+    'M 1.3': r && !aDry,
+    'M 1.4': r && !aDry && (S.stage === 2 || S.stage === 3),
+    'M 1.5': r && aDry && (S.stage === 2 || S.stage === 3),
+    'M 1.6': r && !aDry && S.stage === 3,
+    'M 1.7': r && aDry && S.stage === 3,
+    'M 2.0': r && !aDry && S.stage === 4,
+    'M 2.1': r && aDry && S.stage === 4,
+    'M 0.1': S.Q[0],
+    'M 0.6': S.Q[1],
+    'M 0.2': S.Q[4],
+    'M 0.7': S.Q[5],
+    'M 0.3': S.Q[2],
+    'M 1.0': S.Q[3],
+    'M 0.4': S.Q[4],
+    'M 1.1': S.Q[5],
+    'M 0.5': r && S.stage === 5
+  };
+}
+
+function getLiveSymbolVal(addr) {
+  const ch4 = getChap4Bits();
+  if (addr in ch4) return ch4[addr] ? 'TRUE (1)' : 'FALSE (0)';
+  const m = addr.match(/^([IQ])\s*(\d)\.(\d)$/);
+  if (m) {
+    const bit = parseInt(m[3], 10);
+    if (m[1] === 'I') return S.I[bit] ? 'TRUE (1)' : 'FALSE (0)';
+    if (m[1] === 'Q') return S.Q[bit] ? 'TRUE (1)' : 'FALSE (0)';
+  }
+  if (addr === 'PIW 256') return `${toPIW(S.pIn,0,10)} (${S.pIn.toFixed(2)} bar)`;
+  if (addr === 'PIW 258') return `${toPIW(S.pOut,0,10)} (${S.pOut.toFixed(2)} bar)`;
+  if (addr === 'PIW 260') return `${toPIW(S.pA,0,10)} (${S.pA.toFixed(2)} bar)`;
+  if (addr === 'PIW 262') return `${toPIW(S.pB,0,10)} (${S.pB.toFixed(2)} bar)`;
+  if (addr === 'PIW 264') return `${toPIW(S.dewPoint,-80,20)} (${S.dewPoint.toFixed(1)} °C)`;
+  return `T${S.stage}: ${S.stageTimer.toFixed(0)}/${S.timers[S.stage]}s`;
+}
+
+function renderSymbols() {
+  return `<table class="s7-table">
+    <thead><tr><th>Mnémonique</th><th>Opérande</th><th>Type</th><th>Valeur En Ligne</th><th>Commentaire</th></tr></thead>
+    <tbody>${SYMBOLS.map(s => {
+      const v = getLiveSymbolVal(s.addr);
+      const isT = v.startsWith('TRUE');
+      return `<tr><td class="mono"><b>${s.sym}</b></td><td class="mono" style="color:#0a246a">${s.addr}</td><td class="mono">${s.type}</td><td class="mono ${isT?'val-true':'val-false'}">${v}</td><td>${s.comment}</td></tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+function renderVAT() {
+  const ch4 = getChap4Bits();
+  const vars = [
+    { addr: 'M 3.0', sym: 'ON', fmt: 'BOOL', val: ch4['M 3.0'], act: 'cmdStart()' },
+    { addr: 'M 3.1', sym: 'off', fmt: 'BOOL', val: ch4['M 3.1'], act: 'cmdStop()' },
+    { addr: 'M 1.2', sym: 'ADS A', fmt: 'BOOL', val: ch4['M 1.2'], act: 'swapTowersNow()' },
+    { addr: 'M 1.3', sym: 'ADS B', fmt: 'BOOL', val: ch4['M 1.3'], act: 'swapTowersNow()' },
+    { addr: 'M 1.4', sym: 'depresurisation A', fmt: 'BOOL', val: ch4['M 1.4'], act: 'jumpStage(2)' },
+    { addr: 'M 1.5', sym: 'depresurisation B', fmt: 'BOOL', val: ch4['M 1.5'], act: 'jumpStage(2)' },
+    { addr: 'M 2.0', sym: 'presurisation A', fmt: 'BOOL', val: ch4['M 2.0'], act: 'jumpStage(4)' },
+    { addr: 'M 2.1', sym: 'presurisation B', fmt: 'BOOL', val: ch4['M 2.1'], act: 'jumpStage(4)' },
+    { addr: 'M 0.1 / Q0.0', sym: 'xy01A (XV01A)', fmt: 'BOOL', val: S.Q[0], act: 'forceQ(0)' },
+    { addr: 'M 0.6 / Q0.1', sym: 'xy01B (XV01B)', fmt: 'BOOL', val: S.Q[1], act: 'forceQ(1)' },
+    { addr: 'M 0.3 / Q0.2', sym: 'xy03A (XV03A)', fmt: 'BOOL', val: S.Q[2], act: 'forceQ(2)' },
+    { addr: 'M 1.0 / Q0.3', sym: 'xy03B (XV03B)', fmt: 'BOOL', val: S.Q[3], act: 'forceQ(3)' },
+    { addr: 'M 0.4 / Q0.4', sym: 'xy04A (XV04A)', fmt: 'BOOL', val: S.Q[4], act: 'forceQ(4)' },
+    { addr: 'M 1.1 / Q0.5', sym: 'xy04B (XV04B)', fmt: 'BOOL', val: S.Q[5], act: 'forceQ(5)' },
+    { addr: 'PIW 256', sym: 'PT_01', fmt: 'DEC', val: `${toPIW(S.pIn,0,10)} (${S.pIn.toFixed(2)} bar)`, act: '' },
+    { addr: 'PIW 264', sym: 'AT_01', fmt: 'DEC', val: `${toPIW(S.dewPoint,-80,20)} (${S.dewPoint.toFixed(1)} °C)`, act: '' }
+  ];
+  return `<div style="margin-bottom:6px; font-size:11px; color:#0a246a; font-weight:700;">⚡ VAT_1 — Table des Variables En Ligne (Projet am / CPU 416-2 DP) :</div>
+  <table class="s7-table">
+    <thead><tr><th>Opérande</th><th>Mnémonique</th><th>Format</th><th>État En Ligne</th><th>Action Forçage</th></tr></thead>
+    <tbody>${vars.map(v => {
+      const isBool = typeof v.val === 'boolean';
+      return `<tr>
+        <td class="mono"><b>${v.addr}</b></td><td class="mono">${v.sym}</td><td class="mono">${v.fmt}</td>
+        <td class="mono ${isBool ? (v.val?'val-true':'val-false') : 'val-true'}">${isBool ? (v.val?'TRUE':'FALSE') : v.val}</td>
+        <td>${v.act ? `<button class="s7-tb-btn" style="height:20px;border:1px solid #808080;" onclick="${v.act}">⚡ Basculer</button>` : '<span style="color:#888">Lecture seule</span>'}</td>
+      </tr>`;
+    }).join('')}</tbody>
+  </table>`;
+}
+
+function renderHW() {
+  const slots = [
+    { s: 1, name: 'PS 307 10A', ref: 'Alimentation AC 120/230V/10A', io: '— / —', detail: 'Alimentation système (Tableau 4.1)' },
+    { s: 2, name: 'CPU 416-2 DP', ref: 'CPU (Tableau 4.1: CPU-315)', io: 'MPI:2 / DP:2', detail: 'Unité centrale automate SIMATIC 400(1)' },
+    { s: 3, name: '(Réservé)', ref: '—', io: '/ /', detail: 'Emplacement extension', empty: true },
+    { s: 4, name: 'DI16', ref: 'Carte Digital Input', io: 'Entrée: 0...1', detail: 'Entrées TOR (16 pts : Boutons, AU, FdC)' },
+    { s: 5, name: 'DO32', ref: 'Carte Digital Output', io: 'Sortie: 0...2', detail: 'Sorties TOR (32 pts : Vannes XV01..04, Voyants)' },
+    { s: 6, name: 'C 443-1', ref: 'Carte de communication', io: 'Ethernet / MPI', detail: 'Communication supervision WinCC' }
+  ];
+  return `
+    <div class="hw-rack">
+      <div style="font-weight:700; margin-bottom:6px; color:#1e293b;">(0) UR — Châssis Principal SIMATIC 400(1) (Tableau 4.1)</div>
+      <div class="hw-rail">${slots.map(sl => `
+        <div class="hw-slot ${sl.empty?'empty':''} ${sl.s===2?'selected':''}">
+          <div><div style="font-size:9px;color:#94a3b8;">Empl. ${sl.s}</div><div class="hw-slot-title">${sl.name}</div></div>
+          ${sl.s===2 ? `<div class="hw-leds">
+            <div><span class="led-dot ${S.Q[7]?'led-red':'led-off'}"></span> SF</div>
+            <div><span class="led-dot led-green"></span> DC5V</div>
+            <div><span class="led-dot ${S.cpuMode!=='STOP'?'led-green':'led-off'}"></span> RUN</div>
+            <div><span class="led-dot ${S.cpuMode==='STOP'?'led-amber':'led-off'}"></span> STOP</div>
+          </div>` : `<div style="font-size:9px;color:#cbd5e1;font-family:Consolas">${sl.io}</div>`}
+          <div style="font-size:8px;color:#94a3b8;">${sl.ref}</div>
+        </div>`).join('')}
+      </div>
+    </div>
+    <table class="s7-table">
+      <thead><tr><th>Emplacement</th><th>Module</th><th>Description (Tableau 4.1)</th><th>Entrée / Sortie</th><th>Affectation Sécheur Silicair</th></tr></thead>
+      <tbody>${slots.filter(x=>!x.empty).map(sl => `<tr><td class="mono">${sl.s}</td><td><b>${sl.name}</b></td><td>${sl.ref}</td><td class="mono" style="color:#0a246a">${sl.io}</td><td>${sl.detail}</td></tr>`).join('')}</tbody>
+    </table>`;
+}
+
+function renderNetPro() {
+  return `<div style="padding:12px; background:#fff; border:1px solid #808080;">
+    <div style="font-weight:700; color:#0a246a; margin-bottom:10px;">NetPro — Configuration de la liaison STEP 7 ↔ WinCC (Figure 4.3)</div>
+    <svg width="540" height="210" style="display:block; background:#f8f9fa; border:1px solid #adb5bd;">
+      <line x1="20" y1="35" x2="520" y2="35" stroke="#e03131" stroke-width="4"/>
+      <text x="26" y="25" fill="#c92a2a" font-size="11" font-weight="700">MPI(1) — Réseau MPI (187.5 kbps)</text>
+      <line x1="130" y1="35" x2="130" y2="75" stroke="#e03131" stroke-width="2.5"/>
+      <rect x="65" y="75" width="130" height="82" fill="#e9ecef" stroke="#343a40" stroke-width="2"/>
+      <rect x="65" y="75" width="130" height="20" fill="#fcc419" stroke="#343a40"/>
+      <text x="130" y="89" font-size="10.5" font-weight="700" text-anchor="middle">SIMATIC 400(1)</text>
+      <text x="74" y="114" font-size="10" font-family="Consolas">CPU 416-2 DP</text>
+      <text x="74" y="130" font-size="10" font-family="Consolas" fill="#0b5e1c">● RUN (MPI: 2)</text>
+      <text x="74" y="146" font-size="10" font-family="Consolas">DP: 2</text>
+
+      <line x1="380" y1="35" x2="380" y2="75" stroke="#e03131" stroke-width="2.5"/>
+      <rect x="305" y="75" width="150" height="82" fill="#e9ecef" stroke="#343a40" stroke-width="2"/>
+      <rect x="305" y="75" width="150" height="20" fill="#ced4da" stroke="#343a40"/>
+      <text x="380" y="89" font-size="10.5" font-weight="700" text-anchor="middle">SIMATIC HMI-Station(1)</text>
+      <text x="314" y="114" font-size="10" font-family="Consolas">WinCC flexible RT</text>
+      <text x="314" y="130" font-size="10" font-family="Consolas" fill="#0b5e1c">● CONNECTÉ (MPI: 3)</text>
+      <text x="314" y="146" font-size="10" font-family="Consolas">Liaison: S7-400</text>
+    </svg>
+  </div>`;
+}
+
+function renderGrafcet() {
+  const dry = S.activeTower, reg = dry === 'A' ? 'B' : 'A';
+  const steps = [
+    { n: 1, init: true, act: `Tour ${dry}: Séchage (XV01${dry}=1, XV03${dry}=1)`, trans: `t1 / X1 / ${S.timers[1]}s  (${S.stage===1 ? S.stageTimer.toFixed(0)+'s' : '—'})` },
+    { n: 2, act: `Dépressurisation Tour ${reg} (XV04${reg}=1 → 0.1 bar)`, trans: `t2 / X2 / ${S.timers[2]}s  (${S.stage===2 ? S.stageTimer.toFixed(0)+'s' : '—'})` },
+    { n: 3, act: `Régénération Tour ${reg} via Orifice RO-01 (XV04${reg}=1)`, trans: `t3 / X3 / ${S.timers[3]}s  (${S.stage===3 ? S.stageTimer.toFixed(0)+'s' : '—'})` },
+    { n: 4, act: `Repressurisation Tour ${reg} (XV04${reg}=0 → 7.2 bar)`, trans: `t4 / X4 / ${S.timers[4]}s${S.I[5]?' · (AT-01 > -42°C)':''}  (${S.stage===4 ? S.stageTimer.toFixed(0)+'s' : '—'})` },
+    { n: 5, act: `Équilibrage pression (XV01A=XV01B=XV03A=XV03B=1)`, trans: `t5 / X5 / ${S.timers[5]}s  (${S.stage===5 ? S.stageTimer.toFixed(0)+'s' : '—'})` },
+    { n: 6, act: `Inversion demi-cycle : Tour ${reg} → Séchage, Tour ${dry} → Régénération`, trans: `Fin basculement → Retour X1` }
+  ];
+  return `<div class="grafcet-wrap">
+    <div class="grafcet-col">
+      <div style="margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+        <b style="color:#0a246a">Demi-cycle actif : Tour ${dry} Séchage / Tour ${reg} Régénération</b>
+        <button class="s7-tb-btn" style="border:1px solid #808080;" onclick="swapTowersNow()">⇄ Basculer A↔B</button>
+      </div>
+      ${steps.map(st => {
+        const isAct = S.sysRun && S.stage === st.n;
+        return `
+          <div class="grf-step ${st.init?'init':''} ${isAct?'active':''}" onclick="jumpStage(${st.n})">
+            <div class="grf-num">X${st.n}</div>
+            <div>
+              <div style="font-weight:700; font-size:11.5px;">${STAGE_META[st.n].name}</div>
+              <div style="font-size:11px; color:#333;">${st.act}</div>
+            </div>
+          </div>
+          <div class="grf-trans ${isAct?'true':''}"><div class="grf-tline"></div><span>${st.trans}</span></div>
+        `;
+      }).join('')}
+    </div>
+  </div>`;
+}
+
+let isPointerDown = false;
+window.addEventListener('pointerdown', () => { isPointerDown = true; }, true);
+window.addEventListener('pointerup', () => { isPointerDown = false; }, true);
+window.addEventListener('pointercancel', () => { isPointerDown = false; }, true);
+
+function renderS7View(force = false) {
+  if (!force && isPointerDown) return;
+  const el = document.getElementById('s7-editor-content');
+  const st = el.scrollTop, sl = el.scrollLeft;
+  if (S.s7Node === 'DB1') el.innerHTML = renderDB1();
+  else if (S.s7Node === 'symbols') el.innerHTML = renderSymbols();
+  else if (S.s7Node === 'vat') el.innerHTML = renderVAT();
+  else if (S.s7Node === 'hw') el.innerHTML = renderHW();
+  else if (S.s7Node === 'grafcet') el.innerHTML = renderGrafcet();
+  else {
+    if (S.lang === 'LAD') el.innerHTML = renderLAD();
+    else if (S.lang === 'STL') el.innerHTML = renderSTL();
+    else el.innerHTML = renderSCL();
+  }
+  el.scrollTop = st;
+  el.scrollLeft = sl;
+}
+
+function toggleI(bit) {
+  if (bit === 6) S.faults.compTrip = !S.faults.compTrip;
+  else S.I[bit] = !S.I[bit];
+  if (bit === 0 && S.I[0]) S.I[1] = false;
+  if (bit === 1 && S.I[1]) S.I[0] = false;
+  renderS7View(true);
+}
+function forceQ(bit) {
+  S.I[4] = false; // switch to manual mode to force output
+  S.manuQ[bit] = !S.Q[bit];
+  S.forcedCount++;
+  showS7Toast(`⚡ Sortie Q0.${bit} forcée à ${S.manuQ[bit] ? '1' : '0'} (Mode Manuel actif)`);
+}
+
+// ============================================================================
+// WINCC P&ID, PLCSIM, FACEPLATES, TOOLTIPS & TRENDS UPDATER
+// ============================================================================
+function updateValveSvg(id, isOpen, isFault) {
+  const g = document.getElementById('v-' + id);
+  if (!g) return;
+  const col = isFault ? '#f08c00' : (isOpen ? '#2b9e44' : '#c92a2a');
+  const lamp = isFault ? '#ffd43b' : (isOpen ? '#00ff44' : '#ff3b3b');
+  g.querySelectorAll('.v-body').forEach(p => p.setAttribute('fill', col));
+  g.querySelector('.v-lamp').setAttribute('fill', lamp);
+}
+
+function updatePID() {
+  const aDry = S.activeTower === 'A';
+  const vFault01 = S.Q[0] !== S.ZSO[0];
+  const vFault04A = S.Q[4] !== S.ZSO[4];
+  const vFault04B = S.Q[5] !== S.ZSO[5];
+
+  updateValveSvg('XV01A', S.ZSO[0], vFault01);
+  updateValveSvg('XV01B', S.ZSO[1], false);
+  updateValveSvg('XV03A', S.ZSO[2], false);
+  updateValveSvg('XV03B', S.ZSO[3], false);
+  updateValveSvg('XV04A', S.ZSO[4], vFault04A);
+  updateValveSvg('XV04B', S.ZSO[5], vFault04B);
+
+  // Flow visibility
+  const setOp = (id, on) => document.getElementById(id).setAttribute('opacity', on ? '1' : '0');
+  setOp('flow-comp-in', S.I[6] && S.sysRun);
+  setOp('flow-in-a', S.sysRun && S.ZSO[0]);
+  setOp('flow-in-b', S.sysRun && S.ZSO[1]);
+  setOp('flow-out-a', S.sysRun && S.ZSO[2]);
+  setOp('flow-out-b', S.sysRun && S.ZSO[3]);
+  setOp('flow-purge-ab', S.ro01Flow && aDry);
+  setOp('flow-purge-ba', S.ro01Flow && !aDry);
+  setOp('flow-exh-a', S.ZSO[4] && (S.pA > 0.25 || S.ro01Flow));
+  setOp('flow-exh-b', S.ZSO[5] && (S.pB > 0.25 || S.ro01Flow));
+
+  // Compressor
+  document.getElementById('svg-comp-p').textContent = S.pComp.toFixed(1) + ' bar';
+  const cst = document.getElementById('svg-comp-st');
+  cst.textContent = S.I[6] ? (S.sysRun ? '● EN CHARGE (LOAD)' : '● À VIDE (UNLOAD)') : '✖ DÉFAUT TRIP';
+  cst.setAttribute('fill', S.I[6] ? '#51cf66' : '#ff6b6b');
+  document.getElementById('comp-fan').style.animationPlayState = S.I[6] ? 'running' : 'paused';
+  const effTin = S.faults.hotInlet ? 48.0 : S.env.tIn;
+  document.getElementById('svg-comp-t').textContent = `T_sortie: ${effTin.toFixed(1)}°C`;
+
+  // Towers silica gel saturation height & roles
+  const hA = Math.round((S.satA / 100) * 138);
+  const hB = Math.round((S.satB / 100) * 138);
+  const satAEl = document.getElementById('bed-a-sat');
+  satAEl.setAttribute('y', 308 - hA); satAEl.setAttribute('height', hA);
+  const satBEl = document.getElementById('bed-b-sat');
+  satBEl.setAttribute('y', 308 - hB); satBEl.setAttribute('height', hB);
+
+  document.getElementById('tower-a-sat').textContent = `Gel: ${S.satA.toFixed(0)}%`;
+  document.getElementById('tower-b-sat').textContent = `Gel: ${S.satB.toFixed(0)}%`;
+
+  const roleText = (isDry) => {
+    if (!S.sysRun) return 'ARRÊT';
+    if (S.stage === 5) return 'ÉQUILIBRAGE';
+    if (isDry) return 'SÉCHAGE ▲';
+    if (S.stage === 2) return 'DÉPRESS. ▼';
+    if (S.stage === 3) return 'RÉGÉNÉR. ▼';
+    if (S.stage === 4) return 'REPRESS. ▲';
+    return 'ATTENTE';
+  };
+  document.getElementById('tower-a-role').textContent = roleText(aDry);
+  document.getElementById('tower-b-role').textContent = roleText(!aDry);
+  document.getElementById('tower-a-arrow').textContent = !S.sysRun ? '—' : (aDry ? '▲' : (S.stage===2||S.stage===3 ? '▼' : '•'));
+  document.getElementById('tower-b-arrow').textContent = !S.sysRun ? '—' : (!aDry ? '▲' : (S.stage===2||S.stage===3 ? '▼' : '•'));
+
+  // Instruments
+  document.getElementById('svg-pt01').textContent = S.pIn.toFixed(1) + 'b';
+  document.getElementById('svg-pt02').textContent = S.pOut.toFixed(1) + 'b';
+  document.getElementById('svg-pta').textContent = S.pA.toFixed(1) + 'b';
+  document.getElementById('svg-ptb').textContent = S.pB.toFixed(1) + 'b';
+
+  // PI-01 needle (-135° to +135° for 0..10 bar)
+  const ang = (-135 + (S.pIn / 10) * 270) * Math.PI / 180;
+  document.getElementById('needle-pi01').setAttribute('x2', (Math.sin(ang) * 13).toFixed(1));
+  document.getElementById('needle-pi01').setAttribute('y2', (-Math.cos(ang) * 13).toFixed(1));
+
+  // RO-01
+  document.getElementById('ro01-lbl').textContent = S.faults.ro01Clogged ? 'COLMATÉ!' : (S.ro01Flow ? `${S.purgeShare.toFixed(0)}% Purge` : '0% (Fermé)');
+  document.getElementById('ro01-dot').setAttribute('fill', S.faults.ro01Clogged ? '#ff2b2b' : (S.ro01Flow ? '#ff922b' : '#495057'));
+
+  // AT-01
+  const dpAlarm = S.dewPoint > -40.0;
+  const atVal = document.getElementById('svg-at01-val');
+  atVal.textContent = S.dewPoint.toFixed(1) + ' °C';
+  atVal.setAttribute('fill', dpAlarm ? '#ff6b6b' : '#51cf66');
+  document.getElementById('svg-at01-box').setAttribute('stroke', dpAlarm ? '#ff6b6b' : '#22b8cf');
+  document.getElementById('svg-at01-ppm').textContent = `${S.ppmV.toFixed(1)} ppm(v)`;
+  document.getElementById('svg-at01-cls').textContent = `ISO 8573-1: CLASSE ${S.isoClass}`;
+
+  // PLC Cabinet + Stack light
+  const rem = Math.max(0, (S.timers[S.stage] || 5) - S.stageTimer).toFixed(0);
+  document.getElementById('plc-scr-1').textContent = `ÉTAPE: E${S.stage}${S.ecoHolding?' (ECO)':''}`;
+  document.getElementById('plc-scr-2').textContent = `RESTE: ${String(rem).padStart(3,'0')}s`;
+  document.getElementById('plc-scr-3').textContent = aDry ? 'A:SÈCHE B:RÉG' : 'A:RÉG  B:SÈCHE';
+  document.getElementById('stack-green').setAttribute('fill', S.sysRun && !S.Q[7] ? '#00e639' : '#14421d');
+  document.getElementById('stack-amber').setAttribute('fill', (S.stage===5||S.stage===6||!S.I[4]) ? '#ffb700' : '#593c00');
+  document.getElementById('stack-red').setAttribute('fill', S.Q[7] ? '#ff2b2b' : '#551515');
+
+  document.getElementById('pid-cycle-info').textContent = `${STAGE_META[S.stage].name} | Reste: ${rem}s | Tour ${S.activeTower} en séchage`;
+}
+
+function updateHeaderAndPlcsim() {
+  const rem = Math.max(0, (S.timers[S.stage] || 5) - S.stageTimer).toFixed(0);
+  document.getElementById('top-stage-pill').textContent = `E${S.stage} • Tour ${S.activeTower} Sèche • ${rem}s`;
+
+  // WinCC KPIs
+  const dpEl = document.getElementById('kpi-dp');
+  dpEl.textContent = S.dewPoint.toFixed(1) + ' °C';
+  dpEl.style.color = S.dewPoint > -40 ? '#ff6b6b' : '#63e6be';
+  document.getElementById('kpi-iso').textContent = `Cl. ${S.isoClass}`;
+  const kpiPlc = document.getElementById('kpi-plc');
+  kpiPlc.textContent = S.cpuMode === 'STOP' ? '● STOP' : '● ' + S.cpuMode;
+  kpiPlc.style.color = S.cpuMode === 'STOP' ? '#ffb700' : '#51cf66';
+
+  // Alarm Ticker
+  const activeAlms = S.alarms.filter(a => a.state === 'CAME' || a.state === 'CAME_ACK');
+  const unackAlms = S.alarms.filter(a => a.state === 'CAME');
+  const ticker = document.getElementById('wincc-ticker');
+  ticker.classList.toggle('has-alarm', unackAlms.length > 0);
+  document.getElementById('ticker-msg').textContent = activeAlms.length > 0
+    ? `⚠ [${activeAlms[0].tag}] ${activeAlms[0].msg}`
+    : '✔ Système nominal — Conforme ISO 8573-1 Classe 2';
+  document.getElementById('ticker-count').textContent = `ALM: ${activeAlms.length}`;
+  document.getElementById('fn-alm-cnt').textContent = activeAlms.length ? `(${activeAlms.length})` : '';
+
+  // Operator buttons state
+  const estop = document.getElementById('btn-estop');
+  estop.classList.toggle('tripped', !S.I[2]);
+  estop.textContent = S.I[2] ? '🛑 ARRÊT URGENCE (I0.2)' : '⚠️ AU ENCLENCHÉ — RÉARMER';
+  document.getElementById('btn-auto').textContent = S.I[4] ? '⚙️ MODE: AUTO' : '🖐️ MODE: MANUEL';
+  document.getElementById('btn-auto').classList.toggle('mode-on', S.I[4]);
+  document.getElementById('btn-eco').textContent = S.I[5] ? '🌿 CYCLE: ÉCO AT-01' : '⏱️ CYCLE: FIXE 5 MIN';
+  document.getElementById('btn-eco').classList.toggle('mode-on', S.I[5]);
+
+  // STEP 7 status bar & PLCSIM LEDs
+  document.getElementById('sb-cpu-mode').textContent = S.cpuMode;
+  document.getElementById('sb-cpu-led').className = 'led-dot ' + (S.cpuMode === 'STOP' ? 'led-amber' : 'led-green');
+  document.getElementById('led-sf').className = 'led-dot ' + (S.Q[7] ? 'led-red' : 'led-off');
+  document.getElementById('led-frce').className = 'led-dot ' + (!S.I[4] ? 'led-amber' : 'led-off');
+  document.getElementById('led-run').className = 'led-dot ' + (S.cpuMode !== 'STOP' ? 'led-green' : 'led-off');
+  document.getElementById('led-stop').className = 'led-dot ' + (S.cpuMode === 'STOP' ? 'led-amber' : 'led-off');
+
+  // PLCSIM Bit Strips (Chapitre IV)
+  const ch4 = getChap4Bits();
+  const ibNames = ['MAR','ARR','AU','ACK','AUT','ECO','CMP','PRS'];
+  const qbNames = ['01A','01B','03A','03B','04A','04B','RUN','ALM'];
+  const mbNames = ['—','01A','02A','03A','04A','x05','01B','02B'];
+  const mBits = [false, ch4['M 0.1'], ch4['M 0.2'], ch4['M 0.3'], ch4['M 0.4'], ch4['M 0.5'], ch4['M 0.6'], ch4['M 0.7']];
+
+  let ibHex = 0, qbHex = 0, mbHex = 0;
+  for (let i = 0; i < 8; i++) {
+    if (S.I[i]) ibHex |= (1 << i);
+    if (S.Q[i]) qbHex |= (1 << i);
+    if (mBits[i]) mbHex |= (1 << i);
+  }
+  document.getElementById('ib0-hex').textContent = '0x' + ibHex.toString(16).toUpperCase().padStart(2, '0');
+  document.getElementById('qb0-hex').textContent = '0x' + qbHex.toString(16).toUpperCase().padStart(2, '0');
+  document.getElementById('mb0-hex').textContent = '0x' + mbHex.toString(16).toUpperCase().padStart(2, '0');
+
+  document.getElementById('plcsim-ib0').innerHTML = ibNames.map((n, i) => `
+    <div class="plcsim-bit" onclick="toggleI(${i})" title="I0.${i} ${n}">
+      <span>${i}</span><div class="plcsim-cb ${S.I[i]?'on':''}">${S.I[i]?'✓':''}</div><span style="font-size:8px">${n}</span>
+    </div>`).join('');
+  document.getElementById('plcsim-qb0').innerHTML = qbNames.map((n, i) => `
+    <div class="plcsim-bit" onclick="${i<6?`forceQ(${i})`:''}" title="Q0.${i} ${n}">
+      <span>${i}</span><div class="plcsim-cb ${S.Q[i]?'out-on':''}">${S.Q[i]?'1':'0'}</div><span style="font-size:8px">${n}</span>
+    </div>`).join('');
+  document.getElementById('plcsim-mb0').innerHTML = mbNames.map((n, i) => `
+    <div class="plcsim-bit" onclick="${i>=1&&i<=6?`jumpStage(${i})`:''}" title="M0.${i} ${n}">
+      <span>${i}</span><div class="plcsim-cb ${mBits[i]?'on':''}">${mBits[i]?'1':'0'}</div><span style="font-size:8px">${n}</span>
+    </div>`).join('');
+
+  document.getElementById('mb13-info').textContent = `ON=${ch4['M 3.0']?1:0} • off=${ch4['M 3.1']?1:0}`;
+  document.getElementById('plcsim-timers-live').innerHTML =
+    `MB1: ADS_A=${ch4['M 1.2']?1:0} ADS_B=${ch4['M 1.3']?1:0} DEP_A=${ch4['M 1.4']?1:0} DEP_B=${ch4['M 1.5']?1:0}<br>` +
+    `MB2: PRS_A=${ch4['M 2.0']?1:0} PRS_B=${ch4['M 2.1']?1:0} | T${S.stage}: ${S.stageTimer.toFixed(0)}/${S.timers[S.stage]}s`;
+
+  // Alarms table
+  document.getElementById('alarm-tbody').innerHTML = S.alarms.length === 0
+    ? '<tr><td colspan="7" style="text-align:center;color:#8da2b5;padding:16px;">Aucune alarme enregistrée.</td></tr>'
+    : S.alarms.map(a => {
+      const cls = a.state === 'CAME' ? 'alm-came' : (a.cls === 'AVERT.' ? 'alm-warn' : 'alm-ack');
+      const stTxt = { CAME: 'APPARU (Non Acq.)', CAME_ACK: 'ACTIF (Acquitté)', GONE: 'DISPARU (Non Acq.)', GONE_ACK: 'DISPARU (Acq.)' }[a.state];
+      return `<tr class="${cls}">
+        <td class="mono">${a.time}</td><td class="mono">${a.id}</td><td>${a.cls}</td><td class="mono">${a.tag}</td>
+        <td>${a.msg}</td><td>${stTxt}</td>
+        <td>${a.state==='CAME'||a.state==='GONE' ? `<button class="ctrl-btn" onclick="ackOneAlarm(${a.seq})">Acq.</button>` : '✔'}</td>
+      </tr>`;
+    }).join('');
+
+  // ISO screen live updates
+  const effTin = S.faults.hotInlet ? 48.0 : S.env.tIn;
+  document.getElementById('lbl-tin').textContent = effTin.toFixed(1) + ' °C';
+  document.getElementById('lbl-tamb').textContent = S.env.tAmb.toFixed(1) + ' °C';
+  document.getElementById('lbl-pin').textContent = S.env.pIn.toFixed(1) + ' bar';
+  document.getElementById('iso-live-badge').textContent = `[–:${S.isoClass}:–] • ${S.ppmV.toFixed(1)} ppm(v)`;
+  document.querySelectorAll('#iso-table-body tr').forEach(tr => tr.classList.toggle('iso-active', Number(tr.dataset.cls) === S.isoClass));
+  document.getElementById('iso-chips').innerHTML = `
+    <span class="chip ${effTin<=40?'chip-ok':'chip-err'}">T_entrée: ${effTin<=40?'OK (≤40°C)':'Élevée (>40°C)'}</span>
+    <span class="chip ${S.env.pIn>=6&&S.env.pIn<=9?'chip-ok':'chip-warn'}">P_entrée: ${S.env.pIn>=6?'Nominal':'Basse'}</span>
+    <span class="chip ${S.dewPoint<=-40?'chip-ok':'chip-err'}">AT-01: ${S.dewPoint<=-40?'Classe 2 Conforme':'Hors Spéc.'}</span>
+  `;
+
+  // Params eco counters
+  document.getElementById('eco-used').textContent = S.purgeUsedNm3.toFixed(1) + ' Nm³';
+  const pct = (S.purgeUsedNm3 + S.purgeSavedNm3) > 0.1 ? (100 * S.purgeSavedNm3 / (S.purgeUsedNm3 + S.purgeSavedNm3)).toFixed(0) : 0;
+  document.getElementById('eco-saved').textContent = `${S.purgeSavedNm3.toFixed(1)} Nm³ (${pct}%)`;
+  for (let i = 1; i <= 5; i++) document.getElementById(`p-t${i}-cur`).textContent = `${S.timers[i]} s`;
+}
+
+// ============================================================================
+// WINCC FACEPLATES & HOVER TOOLTIPS
+// ============================================================================
+function getDeviceInfo(key) {
+  const valveMap = { XV01A: 0, XV01B: 1, XV03A: 2, XV03B: 3, XV04A: 4, XV04B: 5 };
+  if (key in valveMap) {
+    const idx = valveMap[key];
+    const fn = idx < 2 ? 'Admission Air Humide' : idx < 4 ? 'Sortie Air Sec' : 'Purge / Échappement';
+    const cmd = S.Q[idx], fb = S.ZSO[idx];
+    return {
+      title: `Vanne Pneumatique ${key}`,
+      rows: [
+        ['Adresse PLC', `Q 0.${idx} (Cmd) / I 1.${idx} (FdC)`],
+        ['Fonction', fn],
+        ['Commande Bobine', cmd ? '24V DC (EXCITÉE)' : '0V (REPOS)'],
+        ['Position Tige (FdC)', fb ? '100% OUVERTE' : '0% FERMÉE'],
+        ['Discordance', cmd !== fb ? '⚠️ DÉFAUT BLOQUÉE' : '✔ Normal'],
+        ['Mode', S.I[4] ? 'Automatique (GRAFCET)' : 'Manuel Opérateur']
+      ],
+      isValve: true, valveIdx: idx
+    };
+  }
+  if (key === 'PT01') return { title: 'PT-01 Transmetteur Pression Entrée', rows: [['Adresse PLC', 'PIW 256 (FC105)'], ['Mesure', S.pIn.toFixed(2)+' bar(g)'], ['Signal', toMA(S.pIn,0,10)+' mA (4-20 mA)'], ['Brut S7', toPIW(S.pIn,0,10)+' / 27648'], ['Plage', '0.0 .. 10.0 bar']] };
+  if (key === 'PT02') return { title: 'PT-02 Transmetteur Pression Sortie', rows: [['Adresse PLC', 'PIW 258 (FC105)'], ['Mesure', S.pOut.toFixed(2)+' bar(g)'], ['ΔP Sécheur', (S.pIn-S.pOut).toFixed(2)+' bar'], ['Signal', toMA(S.pOut,0,10)+' mA'], ['Brut S7', toPIW(S.pOut,0,10)+' / 27648']] };
+  if (key === 'PTA') return { title: 'PT-A Transmetteur Tour A', rows: [['Adresse PLC', 'PIW 260'], ['Pression Tour A', S.pA.toFixed(2)+' bar(g)'], ['Signal', toMA(S.pA,0,10)+' mA'], ['Saturation Gel', S.satA.toFixed(1)+' %']] };
+  if (key === 'PTB') return { title: 'PT-B Transmetteur Tour B', rows: [['Adresse PLC', 'PIW 262'], ['Pression Tour B', S.pB.toFixed(2)+' bar(g)'], ['Signal', toMA(S.pB,0,10)+' mA'], ['Saturation Gel', S.satB.toFixed(1)+' %']] };
+  if (key === 'PI01') return { title: 'PI-01 Manomètre Cadran Entrée', rows: [['Type', 'Manomètre Bourdon local'], ['Lecture', S.pIn.toFixed(2)+' bar(g)'], ['Échelle', '0 – 10 bar']] };
+  if (key === 'AT01') return { title: 'AT-01 Analyseur Point de Rosée', rows: [['Norme', 'ISO 8573-3 / ISO 8573-1:2010'], ['Adresse PLC', 'PIW 264 (DB1.DBD16)'], ['Point de Rosée', S.dewPoint.toFixed(1)+' °C'], ['Humidité', S.ppmV.toFixed(1)+' ppm(v)'], ['Signal 4-20mA', toMA(S.dewPoint,-80,20)+' mA'], ['Classe ISO', `Classe ${S.isoClass} [–:${S.isoClass}:–]`], ['Limite Doc.', '≤ -40.0 °C ' + (S.dewPoint<=-40?'✔':'⚠️ ALARME')]] };
+  if (key === 'RO01') return { title: 'RO-01 Orifice Calibré de Purge', rows: [['Rôle', 'Régénération air sec top-down'], ['Débit Purge', S.ro01Flow ? `${S.purgeShare.toFixed(1)} % débit nominal` : '0 % (À l\'arrêt)'], ['Régime', S.ro01Flow ? 'Écoulement critique (sonique)' : 'Nul'], ['État', S.faults.ro01Clogged ? '⚠️ COLMATÉ' : '✔ Normal']] };
+  if (key === 'COMP') return { title: 'Compresseur Atlas Copco GA 37 VSD+', rows: [['Contrôleur', 'Elektronikon® Mk5'], ['État (I0.6)', S.I[6] ? 'EN CHARGE (LOAD)' : '⚠️ DÉFAUT TRIP'], ['Pression Refoul.', S.pComp.toFixed(2)+' bar(g)'], ['Temp. après Réf.', (S.faults.hotInlet?48:S.env.tIn).toFixed(1)+' °C'], ['Temp. Ambiante', S.env.tAmb.toFixed(1)+' °C']] };
+  if (key === 'TOWER_A') return { title: 'Tour d\'Adsorption A (Silicair)', rows: [['Rôle Actuel', S.activeTower==='A'?'SÉCHAGE (Adsorption)':'RÉGÉNÉRATION'], ['Pression PT-A', S.pA.toFixed(2)+' bar(g)'], ['Saturation Gel', S.satA.toFixed(1)+' %'], ['Adsorbant', 'Gel de silice activé (~700 billes modélisées)']] };
+  if (key === 'TOWER_B') return { title: 'Tour d\'Adsorption B (Silicair)', rows: [['Rôle Actuel', S.activeTower==='B'?'SÉCHAGE (Adsorption)':'RÉGÉNÉRATION'], ['Pression PT-B', S.pB.toFixed(2)+' bar(g)'], ['Saturation Gel', S.satB.toFixed(1)+' %'], ['Adsorbant', 'Gel de silice activé']] };
+  return { title: 'Armoire API SIMATIC S7-300', rows: [['CPU', 'CPU 314C-2 DP ('+S.cpuMode+')'], ['Étape Active', STAGE_META[S.stage].name], ['Tour Séchage', 'Tour ' + S.activeTower]] };
+}
+
+function openFaceplate(key) {
+  S.activeFaceplate = key;
+  document.getElementById('faceplate').classList.add('open');
+  renderFaceplate();
+}
+function closeFaceplate() {
+  S.activeFaceplate = null;
+  document.getElementById('faceplate').classList.remove('open');
+}
+function renderFaceplate() {
+  if (!S.activeFaceplate) return;
+  const info = getDeviceInfo(S.activeFaceplate);
+  document.getElementById('fp-title').textContent = info.title;
+  let html = info.rows.map(r => `<div class="fp-row"><span style="color:#98aec2">${r[0]}</span><b class="mono">${r[1]}</b></div>`).join('');
+  if (info.isValve) {
+    const i = info.valveIdx;
+    html += `<div style="display:flex; gap:5px; margin-top:4px;">
+      <button class="op-btn start" style="flex:1;justify-content:center;padding:4px;" onclick="S.I[4]=false;S.manuQ[${i}]=true;">OUVRIR (Manu)</button>
+      <button class="op-btn estop" style="flex:1;justify-content:center;padding:4px;" onclick="S.I[4]=false;S.manuQ[${i}]=false;">FERMER (Manu)</button>
+    </div>
+    <button class="ctrl-btn" style="justify-content:center;" onclick="S.I[4]=true;">Retour Mode AUTO</button>`;
+  }
+  document.getElementById('fp-body').innerHTML = html;
+}
+function showTip(evt, key) {
+  const info = getDeviceInfo(key);
+  const tip = document.getElementById('pid-tooltip');
+  tip.innerHTML = `<div style="font-weight:700;color:#74c0fc;margin-bottom:3px;">${info.title}</div>` +
+    info.rows.slice(0, 4).map(r => `<div><span style="color:#98aec2">${r[0]}:</span> <b class="mono">${r[1]}</b></div>`).join('') +
+    `<div style="color:#63e6be;font-size:9.5px;margin-top:3px;">Cliquer pour ouvrir le Faceplate WinCC</div>`;
+  tip.style.display = 'block';
+  tip.style.left = Math.min(window.innerWidth - 250, evt.clientX + 14) + 'px';
+  tip.style.top = Math.min(window.innerHeight - 130, evt.clientY + 14) + 'px';
+}
+function hideTip() { document.getElementById('pid-tooltip').style.display = 'none'; }
+
+function renderFaultGrid() {
+  document.getElementById('fault-grid').innerHTML = FAULT_DEFS.map(f => {
+    const act = S.faults[f.key];
+    return `<div class="fault-card ${act?'active':''}">
+      <div>
+        <div class="fault-title">${act ? '🔴 ACTIF : ' : '⚪ '}${f.title}</div>
+        <div class="mono" style="font-size:10px;color:#74c0fc;margin:2px 0;">Tag: ${f.tag}</div>
+        <div class="fault-desc">${f.desc}</div>
+      </div>
+      <button class="op-btn ${act?'estop':'stop'}" style="justify-content:center;" onclick="toggleFault('${f.key}')">
+        ${act ? 'Supprimer ce défaut' : 'Injecter ce défaut'}
+      </button>
+    </div>`;
+  }).join('');
+}
+
+// ============================================================================
+// WINCC ONLINE TREND CONTROL (CANVAS)
+// ============================================================================
+function drawTrends() {
+  const cvs = document.getElementById('trend-canvas');
+  if (!cvs) return;
+  const rect = cvs.parentElement.getBoundingClientRect();
+  if (rect.width < 20 || rect.height < 20) return;
+  const dpr = window.devicePixelRatio || 1;
+  cvs.width = rect.width * dpr; cvs.height = rect.height * dpr;
+  const ctx = cvs.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height;
+  const padL = 44, padR = 40, padT = 16, padB = 24;
+  const gw = W - padL - padR, gh = H - padT - padB;
+
+  ctx.fillStyle = '#0e151d'; ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = '#22303e'; ctx.lineWidth = 1;
+  ctx.font = '10px Consolas, monospace'; ctx.fillStyle = '#8da2b5';
+  for (let i = 0; i <= 5; i++) {
+    const y = padT + (gh * i) / 5;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    const dpLbl = (-10 - i * 10) + '°C';
+    ctx.fillText(dpLbl, 4, y + 3);
+    const barLbl = (10 - i * 2) + 'b';
+    ctx.fillText(barLbl, W - padR + 5, y + 3);
+  }
+
+  // -40°C ISO Class 2 limit line (y scale: -10°C top to -60°C bottom)
+  const yLimit = padT + ((-10 - (-40)) / 50) * gh;
+  ctx.strokeStyle = '#ff6b6b'; ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.moveTo(padL, yLimit); ctx.lineTo(W - padR, yLimit); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#ff8787'; ctx.fillText('-40°C ISO Cl.2', padL + 6, yLimit - 4);
+
+  if (S.trends.length < 2) return;
+  const plot = (fn, color, lw = 2) => {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+    S.trends.forEach((pt, idx) => {
+      const x = padL + (idx / (S.trends.length - 1)) * gw;
+      const y = padT + Math.max(0, Math.min(1, fn(pt))) * gh;
+      if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  };
+  plot(p => (-10 - p.dp) / 50, '#22b8cf', 2.4);    // Dew point -10..-60
+  plot(p => (10 - p.pA) / 10, '#51cf66', 1.8);     // PT-A 0..10 bar
+  plot(p => (10 - p.pB) / 10, '#ffa94d', 1.8);     // PT-B 0..10 bar
+  plot(p => (100 - p.satA) / 100, '#cc5de8', 1.3); // Sat A 0..100%
+  plot(p => (100 - p.satB) / 100, '#ffd43b', 1.3); // Sat B 0..100%
+}
+function clearTrends() { S.trends = []; drawTrends(); }
+function exportTrendsCsv() {
+  let csv = 'Time_s,AT01_DewPoint_C,PTA_bar,PTB_bar,SatA_pct,SatB_pct\n';
+  S.trends.forEach(p => csv += `${p.t.toFixed(1)},${p.dp.toFixed(2)},${p.pA.toFixed(2)},${p.pB.toFixed(2)},${p.satA.toFixed(1)},${p.satB.toFixed(1)}\n`);
+  const a = document.createElement('a');
+  a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+  a.download = 'silicair_wincc_trends.csv';
+  a.click();
+}
+
+// ============================================================================
+// DRAGGABLE S7-PLCSIM & KEYBOARD SHORTCUTS
+// ============================================================================
+(function initDrag() {
+  const win = document.getElementById('plcsim-win');
+  const hdr = document.getElementById('plcsim-drag');
+  let dx = 0, dy = 0, dragging = false;
+  hdr.addEventListener('mousedown', e => {
+    dragging = true;
+    const r = win.getBoundingClientRect();
+    dx = e.clientX - r.left; dy = e.clientY - r.top;
+    win.style.right = 'auto';
+  });
+  window.addEventListener('mousemove', e => {
+    if (!dragging) return;
+    win.style.left = Math.max(0, Math.min(window.innerWidth - 100, e.clientX - dx)) + 'px';
+    win.style.top = Math.max(36, Math.min(window.innerHeight - 60, e.clientY - dy)) + 'px';
+  });
+  window.addEventListener('mouseup', () => dragging = false);
+})();
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+  else if (e.key === 'ArrowRight') stepStage(1);
+  else if (e.key === 'ArrowLeft') stepStage(-1);
+  else if (e.key.toLowerCase() === 'f') toggleFullscreen();
+  else if (e.key === '1') setSuiteMode('step7');
+  else if (e.key === '2') setSuiteMode('wincc');
+  else if (e.key === '3') setSuiteMode('split');
+  else if (e.key.toLowerCase() === 'p') togglePlcsim();
+});
+
+// ============================================================================
+// INTERACTIVE 3D SILICAIR + ATLAS COPCO ENGINE (Zero external CDN, 60fps)
+// ============================================================================
+const C3D = { yaw: -0.45, pitch: 0.28, zoom: 1.0, panX: 0, drag: false, lx: 0, ly: 0, phase: 0 };
+const BEADS_A = Array.from({ length: 240 }, (_, i) => {
+  const ang = i * 2.39996, rad = 0.2 + 0.72 * Math.sqrt((i % 19) / 19);
+  return { x: Math.cos(ang) * rad * 0.42, z: Math.sin(ang) * rad * 0.42, h: (i / 240) };
+});
+const BEADS_B = BEADS_A.map(b => ({ ...b }));
+
+function setCam3D(preset) {
+  if (preset === 'persp') { C3D.yaw = -0.45; C3D.pitch = 0.28; C3D.zoom = 1.0; C3D.panX = 0; }
+  if (preset === 'front') { C3D.yaw = 0.0; C3D.pitch = 0.08; C3D.zoom = 1.05; C3D.panX = 0; }
+  if (preset === 'top')   { C3D.yaw = 0.0; C3D.pitch = 1.28; C3D.zoom = 1.05; C3D.panX = 0; }
+  if (preset === 'comp')  { C3D.yaw = -0.35; C3D.pitch = 0.22; C3D.zoom = 1.65; C3D.panX = 1.5; }
+  if (preset === 'dryer') { C3D.yaw = -0.25; C3D.pitch = 0.22; C3D.zoom = 1.45; C3D.panX = -0.5; }
+  draw3DScene();
+}
+
+(function init3DEvents() {
+  const cvs = document.getElementById('canvas-3d');
+  if (!cvs) return;
+  cvs.addEventListener('mousedown', e => { C3D.drag = true; C3D.lx = e.clientX; C3D.ly = e.clientY; cvs.style.cursor = 'grabbing'; });
+  window.addEventListener('mousemove', e => {
+    if (!C3D.drag) return;
+    C3D.yaw += (e.clientX - C3D.lx) * 0.008;
+    C3D.pitch = Math.max(-0.2, Math.min(1.4, C3D.pitch + (e.clientY - C3D.ly) * 0.008));
+    C3D.lx = e.clientX; C3D.ly = e.clientY;
+    draw3DScene();
+  });
+  window.addEventListener('mouseup', () => { C3D.drag = false; cvs.style.cursor = 'grab'; });
+  cvs.addEventListener('wheel', e => {
+    e.preventDefault();
+    C3D.zoom = Math.max(0.6, Math.min(2.4, C3D.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+    draw3DScene();
+  }, { passive: false });
+})();
+
+function proj3D(x, y, z, W, H) {
+  const px = x + C3D.panX;
+  const cy = Math.cos(C3D.yaw), sy = Math.sin(C3D.yaw);
+  const cp = Math.cos(C3D.pitch), sp = Math.sin(C3D.pitch);
+  const x1 = px * cy - z * sy;
+  const z1 = px * sy + z * cy;
+  const y2 = y * cp - z1 * sp;
+  const z2 = y * sp + z1 * cp;
+  const dist = 7.5;
+  const f = (Math.min(W, H) * 0.72 * C3D.zoom) / (dist + z2);
+  return { x: W * 0.5 + x1 * f, y: H * 0.56 - y2 * f, z: z2, s: f };
+}
+
+function drawBox3D(ctx, cx, cy, cz, dx, dy, dz, colTop, colFront, colSide, W, H) {
+  const hx = dx / 2, hy = dy / 2, hz = dz / 2;
+  const pts = [
+    [-hx,-hy,-hz],[hx,-hy,-hz],[hx,hy,-hz],[-hx,hy,-hz],
+    [-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz]
+  ].map(p => proj3D(cx + p[0], cy + p[1], cz + p[2], W, H));
+  const faces = [
+    { idx: [3,2,6,7], col: colTop },
+    { idx: [0,1,2,3], col: colFront },
+    { idx: [4,5,6,7], col: colFront },
+    { idx: [1,5,6,2], col: colSide },
+    { idx: [0,4,7,3], col: colSide }
+  ];
+  faces.sort((a, b) => {
+    const za = a.idx.reduce((s, i) => s + pts[i].z, 0);
+    const zb = b.idx.reduce((s, i) => s + pts[i].z, 0);
+    return zb - za;
+  });
+  faces.forEach(f => {
+    ctx.beginPath();
+    f.idx.forEach((pi, k) => k === 0 ? ctx.moveTo(pts[pi].x, pts[pi].y) : ctx.lineTo(pts[pi].x, pts[pi].y));
+    ctx.closePath();
+    ctx.fillStyle = f.col; ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; ctx.stroke();
+  });
+}
+
+function draw3DScene() {
+  const cvs = document.getElementById('canvas-3d');
+  if (!cvs) return;
+  const rect = cvs.parentElement.getBoundingClientRect();
+  if (rect.width < 20 || rect.height < 20) return;
+  const dpr = window.devicePixelRatio || 1;
+  cvs.width = rect.width * dpr; cvs.height = rect.height * dpr;
+  const ctx = cvs.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const W = rect.width, H = rect.height;
+  C3D.phase = (C3D.phase + 0.08) % 1;
+
+  // Sky / Floor Grid
+  ctx.fillStyle = '#0c131b'; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#1b2836'; ctx.lineWidth = 1;
+  for (let g = -4; g <= 4; g += 0.8) {
+    const a = proj3D(g, -1.2, -2.5, W, H), b = proj3D(g, -1.2, 2.5, W, H);
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    const c = proj3D(-4, -1.2, g * 0.6, W, H), d = proj3D(4, -1.2, g * 0.6, W, H);
+    ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(d.x, d.y); ctx.stroke();
+  }
+
+  // Yellow Skid Frame + ISO Label
+  drawBox3D(ctx, 0.55, -1.14, 0, 3.3, 0.1, 1.4, '#eab308', '#ca8a04', '#a16207', W, H);
+  // Atlas Copco GA 37 VSD+ Compressor (left)
+  drawBox3D(ctx, -2.05, -0.32, 0, 1.35, 1.65, 1.1, '#0ea5e9', '#0284c7', '#0369a1', W, H);
+  const compScr = proj3D(-2.05, 0.12, -0.56, W, H);
+  ctx.fillStyle = '#0f172a'; ctx.fillRect(compScr.x - 24, compScr.y - 14, 48, 28);
+  ctx.fillStyle = '#63e6be'; ctx.font = 'bold 9px Consolas'; ctx.textAlign = 'center';
+  ctx.fillText(S.pComp.toFixed(1) + 'b', compScr.x, compScr.y - 1);
+  ctx.fillStyle = S.I[6] ? '#51cf66' : '#ff6b6b'; ctx.font = '8px Consolas';
+  ctx.fillText(S.I[6] ? 'LOAD' : 'TRIP', compScr.x, compScr.y + 10);
+
+  // Twin Towers (A at x=-0.15, B at x=1.25)
+  const drawTower3D = (tx, label, satPct, pVal, isDry) => {
+    // Support legs
+    drawBox3D(ctx, tx - 0.3, -0.82, 0, 0.08, 0.55, 0.08, '#64748b', '#475569', '#334155', W, H);
+    drawBox3D(ctx, tx + 0.3, -0.82, 0, 0.08, 0.55, 0.08, '#64748b', '#475569', '#334155', W, H);
+    const bot = proj3D(tx, -0.55, 0, W, H), top = proj3D(tx, 0.95, 0, W, H);
+    const rw = bot.s * 0.46;
+    // Glass cylinder shell
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+    ctx.strokeStyle = isDry ? '#22b8cf' : '#ffa94d';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.rect(top.x - rw, top.y, rw * 2, bot.y - top.y);
+    ctx.fill(); ctx.stroke();
+    // Domed top & bottom
+    ctx.beginPath(); ctx.ellipse(top.x, top.y, rw, rw * 0.28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(bot.x, bot.y, rw, rw * 0.28, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Individual Silica Gel Beads (amber when saturated, cyan/blue when dry)
+    const beads = label === 'A' ? BEADS_A : BEADS_B;
+    beads.forEach(b => {
+      const by = -0.48 + b.h * 1.32;
+      const bp = proj3D(tx + b.x, by, b.z, W, H);
+      const isSat = (b.h * 100) < satPct;
+      ctx.fillStyle = isSat ? '#f59f00' : '#3bc9db';
+      ctx.beginPath(); ctx.arc(bp.x, bp.y, Math.max(1.8, bp.s * 0.028), 0, Math.PI * 2); ctx.fill();
+    });
+
+    // Tower Label & Pressure Gauge
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px Tahoma'; ctx.textAlign = 'center';
+    ctx.fillText(`TOUR ${label} (${pVal.toFixed(1)}b)`, top.x, top.y - 14);
+    ctx.fillStyle = isDry ? '#63e6be' : '#ffa94d'; ctx.font = '10px Consolas';
+    ctx.fillText(isDry ? 'SÉCHAGE' : 'RÉGÉN.', bot.x, bot.y + 18);
+  };
+
+  drawTower3D(-0.15, 'A', S.satA, S.pA, S.activeTower === 'A');
+  drawTower3D(1.25, 'B', S.satB, S.pB, S.activeTower === 'B');
+
+  // 3D Valves with rising yellow flag & green/red lamp
+  const drawValve3D = (vx, vy, vz, tag, open) => {
+    const p = proj3D(vx, vy, vz, W, H);
+    ctx.fillStyle = open ? '#2b9e44' : '#c92a2a';
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2;
+    ctx.fillRect(p.x - 9, p.y - 6, 18, 12); ctx.strokeRect(p.x - 9, p.y - 6, 18, 12);
+    // Yellow position flag rises when open
+    const flagY = p.y - (open ? 18 : 10);
+    ctx.fillStyle = '#ffd43b'; ctx.fillRect(p.x - 5, flagY, 10, 5);
+    // Lamp on top
+    ctx.fillStyle = open ? '#00ff44' : '#ff3b3b';
+    ctx.beginPath(); ctx.arc(p.x, p.y - 23, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e2e8f0'; ctx.font = '9px Consolas'; ctx.textAlign = 'center';
+    ctx.fillText(tag, p.x, p.y + 16);
+  };
+  drawValve3D(-0.55, -0.7, -0.45, 'XV01A', S.ZSO[0]);
+  drawValve3D(0.85, -0.7, -0.45, 'XV01B', S.ZSO[1]);
+  drawValve3D(-0.15, 1.18, -0.25, 'XV03A', S.ZSO[2]);
+  drawValve3D(1.25, 1.18, -0.25, 'XV03B', S.ZSO[3]);
+  drawValve3D(0.15, -0.85, 0.45, 'XV04A', S.ZSO[4]);
+  drawValve3D(1.55, -0.85, 0.45, 'XV04B', S.ZSO[5]);
+
+  // PLC Cabinet & Stack Light
+  drawBox3D(ctx, 2.35, -0.35, 0.1, 0.72, 1.35, 0.55, '#475569', '#334155', '#1e293b', W, H);
+  const stP = proj3D(2.35, 0.48, 0.1, W, H);
+  ctx.fillStyle = S.Q[7] ? '#ff2b2b' : '#4a1515'; ctx.fillRect(stP.x - 4, stP.y - 24, 8, 8);
+  ctx.fillStyle = S.sysRun && !S.Q[7] ? '#00ff44' : '#14421d'; ctx.fillRect(stP.x - 4, stP.y - 16, 8, 8);
+
+  // Animated Air Flow Particles
+  if (S.sysRun) {
+    const drawParticles = (x1, y1, z1, x2, y2, z2, col, count) => {
+      ctx.fillStyle = col;
+      for (let i = 0; i < count; i++) {
+        const t = (i / count + C3D.phase) % 1;
+        const p = proj3D(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, z1 + (z2 - z1) * t, W, H);
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    };
+    drawParticles(-1.35, -0.7, -0.45, S.activeTower === 'A' ? -0.15 : 1.25, -0.7, -0.45, '#339af0', 8);
+    const dryX = S.activeTower === 'A' ? -0.15 : 1.25;
+    drawParticles(dryX, -0.5, 0, dryX, 0.95, 0, '#22b8cf', 6);
+    if (S.ro01Flow) {
+      const regX = S.activeTower === 'A' ? 1.25 : -0.15;
+      drawParticles(regX, 0.9, 0, regX, -0.5, 0, '#ff922b', 6);
+    }
+  }
+
+  document.getElementById('hud-3d-stage').textContent = `E${S.stage} • Tour ${S.activeTower} Sèche`;
+  document.getElementById('hud-3d-dp').textContent = `AT-01: ${S.dewPoint.toFixed(1)} °C (Cl. ${S.isoClass})`;
+}
+
+// ============================================================================
+// MAIN LOOP
+// ============================================================================
+let lastUiRender = 0;
+let lastS7Render = 0;
+function loop(now) {
+  const dtReal = Math.min(0.1, (now - S.lastTick) / 1000);
+  S.lastTick = now;
+
+  stepSimulation(dtReal);
+
+  if (now - lastUiRender > 140) {
+    lastUiRender = now;
+    updatePID();
+    if (!isPointerDown) {
+      updateHeaderAndPlcsim();
+      if (S.activeFaceplate) renderFaceplate();
+    }
+    if (S.winccScreen === 'trends') drawTrends();
+  }
+  if (S.winccScreen === '3d') draw3DScene();
+  if (now - lastS7Render > 260) {
+    lastS7Render = now;
+    renderS7View(false);
+  }
+  requestAnimationFrame(loop);
+}
+
+// Initial bootstrap
+renderFaultGrid();
+captureScenario(); // seed initial nominal scenario row
+selectS7Node('FC1');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
